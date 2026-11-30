@@ -73,13 +73,8 @@ body{overflow-x:hidden}
 #hero .ht h2{font:300 clamp(64px,12.5vw,210px)/.92 var(--serif);letter-spacing:-.04em;color:var(--ivory);
   text-shadow:0 2px 4px rgba(0,0,0,.45),0 0 22px rgba(0,0,0,.45),0 6px 60px rgba(0,0,0,.4)}
 /* the line under the headline */
-#hero .ht .hSub{margin-top:clamp(14px,2vh,22px);font:300 italic clamp(20px,1.9vw,28px)/1.3 var(--serif);letter-spacing:.005em;color:var(--ivory);
+#hero .ht .hSub{margin:0 0 clamp(10px,1.5vh,16px);font:300 italic clamp(20px,1.9vw,28px)/1.3 var(--serif);letter-spacing:.005em;color:var(--ivory);
   text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.55),0 0 28px rgba(0,0,0,.4)}
-/* wider screens: the person stands in front of the title, so the block is lifted just enough that this line ends above
-   his head (head = 100vh - .82 x the foreground height; block height = the three lines' sizes) */
-@media (min-width:761px) and (orientation:landscape), (min-width:1101px){
-  #hero .ht{padding-bottom:max(30vh, calc(1.64 * min(68vh,92vw) - 100vh + 48px + 14px + 1.3 * clamp(26px,2.4vw,34px) + .92 * clamp(64px,12.5vw,210px) + clamp(14px,2vh,22px) + 1.3 * clamp(20px,1.9vw,28px)))}
-}
 #hero .ht h2 em{text-shadow:0 2px 4px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.5),0 6px 60px rgba(0,0,0,.45)}
 #hero .ht h2 em{font-style:italic;color:var(--brass-bright)}
 /* when the site opens, a bright yellow glow sweeps across "Acres" from left to right, once */
@@ -918,7 +913,7 @@ a:focus:not(:focus-visible),button:focus:not(:focus-visible),summary:focus:not(:
   <div class="hv">
     <div class="hl far" data-speed="70"><img src="data/hero/far.webp" alt="Drone view over farmland and the hill near the Varlakonda land"></div>
     <div class="tint"></div>
-    <div class="hl ht" data-speed="40"><div class="kick"><span class="kSweep" data-t="Your Dream. Our Platform.">Your Dream. Our Platform.</span></div><h2>Hello <em data-t="Acres">Acres</em></h2><p class="hSub">Land development, end to end</p></div>
+    <div class="hl ht" data-speed="40"><p class="hSub">Land development, end to end</p><div class="kick"><span class="kSweep" data-t="Your Dream. Our Platform.">Your Dream. Our Platform.</span></div><h2>Hello <em data-t="Acres">Acres</em></h2></div>
     <div class="hl fg ai" data-speed="10">
       <!-- person on the granite ridge: one AI image, cut out, widened and faded to black (tools/make_hero_fg_ai.py).
            Old version: data/hero/fg.webp ridge + data/hero/person.png -->
