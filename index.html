@@ -1,0 +1,2252 @@
+<!doctype html>
+<html lang="en" class="loading">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello Acres</title>
+<meta name="description" content="Hello Acres develops land north of Bengaluru end to end: sourcing, feasibility, master planning, approvals, development, branding and sales. You own the land; we build the project with you.">
+<meta name="theme-color" content="#0c0b09">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- social share preview (WhatsApp, LinkedIn, X, iMessage…) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hello Acres">
+<meta property="og:title" content="Hello Acres - From open land to a planned community">
+<meta property="og:description" content="Land development north of Bengaluru, end to end. You own the land; we build the project with you.">
+<meta property="og:image" content="share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,300;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- MapLibre GL 5.6.0, kept with the site (vendor/) so the page never depends on a third-party script server -->
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<script src="vendor/maplibre-gl.js"></script>
+<style>
+:root{
+  --black:#0c0b09; --surface:#171410; --ivory:#f2efe9; --muted:rgba(242,239,233,.68); --dim:rgba(242,239,233,.45);
+  --brass:#e8b400; --brass-bright:#fbce09; --outline:rgba(242,239,233,.09); --outline-strong:rgba(242,239,233,.14);
+  --serif:Fraunces,Georgia,serif; --sans:"Plus Jakarta Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--black);color:var(--ivory);font-family:var(--sans)}
+body{overflow-x:hidden}
+#map{position:fixed;inset:0;z-index:0}
+#map canvas{outline:none}
+.maplibregl-ctrl-bottom-right{bottom:64px}
+.maplibregl-ctrl-attrib{font:10px var(--sans);background:rgba(12,11,9,.5)!important;color:var(--dim)}
+.maplibregl-ctrl-attrib a{color:var(--dim)}
+#mapCredit{position:absolute;right:10px;bottom:6px;z-index:2;font:9px/1.2 var(--sans);letter-spacing:.02em;color:rgba(242,239,233,.38);pointer-events:none;user-select:none}
+
+/* fixed layers above the map, all faded by scroll - nothing scrolls */
+.layer{position:fixed;inset:0;pointer-events:none;opacity:0}
+#shade{z-index:1;background:radial-gradient(ellipse at center,rgba(12,11,9,.42) 0%,rgba(12,11,9,.62) 55%,rgba(12,11,9,.92) 100%)}
+#side{z-index:1;opacity:1;background:linear-gradient(90deg,rgba(12,11,9,.72) 0%,rgba(12,11,9,.25) 34%,rgba(12,11,9,0) 55%)}
+#veil{z-index:6;background:var(--black)}
+
+/* film layers: Earth Studio dive + drone clips, drawn frame by frame on canvases above the map (below cards) */
+.seq{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;background:var(--black)}
+.seq canvas{position:absolute;inset:0;width:100%;height:100%}
+#seq-dive:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,11,9,.72) 0%,rgba(12,11,9,.25) 34%,rgba(12,11,9,0) 55%)}
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){#seq-dive:after{display:none}}
+.seq.drone:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,11,9,.6) 0%,rgba(12,11,9,0) 24%,rgba(12,11,9,0) 52%,rgba(12,11,9,.72) 100%)}
+.seq .cap{z-index:1;position:absolute;left:clamp(16px,4vw,48px);top:96px;font:400 10px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--ivory);text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.seq .cap:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#e0503c;margin-right:9px;vertical-align:1px}
+/* background loading: a hair-thin line at the very top, gone when everything is in */
+#bgload{position:fixed;left:0;top:0;height:2px;width:0;z-index:60;background:var(--brass-bright);opacity:.7;transition:width .4s ease,opacity .8s ease}
+
+/* parallax hero (first screen): drone view of the plot in layers, title behind a granite outcrop with a person on
+   top; it slides up into black and uncovers the globe hero below. Driven by the page's own smooth scroll (curY). */
+#heroSpace{height:100vh}
+#hero{position:fixed;left:0;top:0;width:100%;height:100vh;z-index:15;background:var(--black);overflow:hidden;pointer-events:none;will-change:transform}
+#hero .hv{position:absolute;left:0;top:0;width:100%;height:100vh;overflow:hidden}
+#hero .hl{position:absolute;inset:0;will-change:transform}
+#hero .hl img{width:100%;height:100%;object-fit:cover;object-position:58% 42%;display:block}   /* keeps the hill in view on narrow screens */
+/* the hill & road shot is shown at full height (the hill needs its sky). For the lake shot (far_option7.webp) set
+   top:-14% here to slide its hazy sky off the top. */
+#hero .far img{position:relative;top:0}
+#hero .ht{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:30vh;text-align:center}
+/* contrast for the title against a bright photo: tight, layered shadows hug the letters (no dark box over the land) */
+#hero .ht .kick{margin-bottom:14px;color:var(--ivory);opacity:.95;text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.55),0 0 28px rgba(0,0,0,.35)}
+#hero .ht h2{font:300 clamp(64px,12.5vw,210px)/.92 var(--serif);letter-spacing:-.04em;color:var(--ivory);
+  text-shadow:0 2px 4px rgba(0,0,0,.45),0 0 22px rgba(0,0,0,.45),0 6px 60px rgba(0,0,0,.4)}
+/* the line under the headline */
+#hero .ht .hSub{margin-top:clamp(14px,2vh,22px);font:300 italic clamp(20px,1.9vw,28px)/1.3 var(--serif);letter-spacing:.005em;color:var(--ivory);
+  text-shadow:0 1px 2px rgba(0,0,0,.75),0 0 14px rgba(0,0,0,.55),0 0 28px rgba(0,0,0,.4)}
+/* wider screens: the person stands in front of the title, so the block is lifted just enough that this line ends above
+   his head (head = 100vh - .82 x the foreground height; block height = the three lines' sizes) */
+@media (min-width:761px) and (orientation:landscape), (min-width:1101px){
+  #hero .ht{padding-bottom:max(30vh, calc(1.64 * min(68vh,92vw) - 100vh + 48px + 14px + 1.3 * clamp(26px,2.4vw,34px) + .92 * clamp(64px,12.5vw,210px) + clamp(14px,2vh,22px) + 1.3 * clamp(20px,1.9vw,28px)))}
+}
+#hero .ht h2 em{text-shadow:0 2px 4px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.5),0 6px 60px rgba(0,0,0,.45)}
+#hero .ht h2 em{font-style:italic;color:var(--brass-bright)}
+/* when the site opens, a bright yellow glow sweeps across "Acres" from left to right, once */
+#hero .ht h2 em{position:relative;display:inline-block}
+#hero .ht h2 em:after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;text-shadow:none;pointer-events:none;
+  background:linear-gradient(100deg,transparent 34%,rgba(255,236,140,.6) 44%,#fffbe6 50%,rgba(255,236,140,.6) 56%,transparent 66%) 100% 0/250% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;opacity:0}
+#hero.glow .ht h2 em:after{animation:acresSweep 2s cubic-bezier(.45,0,.25,1) .2s both}
+#hero.glow .ht h2 em{animation:acresGlow 2s ease .2s both}
+@keyframes acresSweep{0%{opacity:1;background-position:100% 0}85%{opacity:1}100%{opacity:0;background-position:0 0}}
+@keyframes acresGlow{0%,100%{text-shadow:0 2px 4px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.5),0 6px 60px rgba(0,0,0,.45)}
+  45%{text-shadow:0 2px 4px rgba(0,0,0,.45),0 0 26px rgba(251,206,9,.75),0 0 70px rgba(251,206,9,.45)}}
+/* at the same moment, a soft WHITE band sweeps slowly across the white line above ("Your Dream. Our Platform.") from right to left, once.
+   No hover effect on this line. */
+#hero .ht .kSweep{position:relative;display:inline-block}
+#hero .ht .kSweep:after{content:attr(data-t);position:absolute;left:0;top:0;color:transparent;text-shadow:none;pointer-events:none;white-space:nowrap;
+  background:linear-gradient(100deg,transparent 34%,rgba(255,255,255,.7) 44%,#fff 50%,rgba(255,255,255,.7) 56%,transparent 66%) 0 0/250% 100% no-repeat;
+  -webkit-background-clip:text;background-clip:text;opacity:0}
+#hero.glow .ht .kSweep:after{animation:kickSweep 3.6s cubic-bezier(.45,0,.25,1) .2s both}
+#hero.glow .ht .kSweep{animation:kickGlow 3.6s ease .2s both}
+@keyframes kickSweep{0%{opacity:1;background-position:0 0}85%{opacity:1}100%{opacity:0;background-position:100% 0}}
+@keyframes kickGlow{0%,100%{text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.55),0 0 28px rgba(0,0,0,.35)}
+  45%{text-shadow:0 1px 2px rgba(0,0,0,.6),0 0 14px rgba(0,0,0,.35),0 0 20px rgba(255,255,255,.7),0 0 46px rgba(255,255,255,.35)}}
+@media (prefers-reduced-motion:reduce){#hero.glow .ht h2 em,#hero.glow .ht h2 em:after,#hero.glow .ht .kSweep,#hero.glow .ht .kSweep:after{animation:none}}
+/* after the opening sweep: the same glow follows the mouse while it is over "Acres" */
+#hero .ht h2 em{pointer-events:auto;transition:text-shadow .35s ease}
+#hero .ht h2 em:after{transition:opacity .3s ease;background-position-x:var(--gp,100%)}
+#hero.glowDone .ht h2 em,#hero.glowDone .ht h2 em:after{animation:none}
+#hero .ht h2 em.hov:after{opacity:1}
+#hero .ht h2 em.hov{text-shadow:0 2px 4px rgba(0,0,0,.45),0 0 26px rgba(251,206,9,.7),0 0 70px rgba(251,206,9,.4)}
+/* ridge: a low textured strip along the bottom (~16-20% of the screen), like the reference. Never cropped vertically
+   (height = its own 2560x320 ratio, or 16vh on narrow screens where the sides crop evenly), so the person's footing
+   (4.38% from the strip's top) is exact at any size */
+#hero .fg{top:auto;bottom:calc(-4vh - 1px);height:max(20vh,calc(100vw * 400 / 2560));overflow:visible}   /* sits 4vh lower; its black base runs off the bottom */
+#hero .fg .ridge{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+/* person: feet sunk a few px into the central rock (footing 2% from the strip's top), with a soft contact shadow */
+#hero .fg .feet{position:absolute;left:50%;bottom:calc(98% - 7px);width:min(11vh,15vw);height:2vh;transform:translate(-50%,45%);
+  background:radial-gradient(ellipse at center,rgba(8,7,5,.6) 0%,rgba(8,7,5,.3) 40%,rgba(8,7,5,0) 72%)}
+#hero .fg .person{position:absolute;left:50%;bottom:calc(98% - 6px);height:min(34vh,46vw);width:auto;object-fit:contain;transform:translateX(-50%)}
+#hero .tint{position:absolute;inset:0;background:radial-gradient(ellipse 52% 26% at 50% 34%,rgba(12,11,9,.24),rgba(12,11,9,0) 100%),linear-gradient(180deg,rgba(12,11,9,.3) 0%,rgba(12,11,9,0) 20%,rgba(12,11,9,0) 70%,rgba(12,11,9,.1) 100%)}
+/* long, eased fade over the ground: the texture sinks into black well before the bottom, then meets the next section */
+#hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--black);z-index:5}   /* solid edge: no light seam against the next section */
+#hero .fade{position:absolute;left:0;right:0;bottom:-3px;height:calc(20vh + 3px);   /* past the edge: no 1 px seam of photo */background:linear-gradient(180deg,rgba(12,11,9,0) 0%,rgba(12,11,9,.18) 22%,rgba(12,11,9,.5) 45%,rgba(12,11,9,.8) 66%,rgba(12,11,9,.95) 84%,var(--black) 100%)}
+#hero .hint{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);font:400 10px var(--mono);letter-spacing:.3em;color:var(--muted)}
+#hero .hint:before{content:"";display:block;width:1px;height:28px;background:linear-gradient(var(--muted),transparent);margin:0 auto 10px}
+
+/* loading screen: only until the first view is ready (a second or two), then fades away */
+html.loading,html.loading body{overflow:hidden;height:100%}
+#loader{position:fixed;inset:0;z-index:100;background:var(--black);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .9s ease}
+#loader.done{opacity:0;pointer-events:none}
+#loader .lname{font:300 clamp(30px,4vw,46px)/1 var(--serif);letter-spacing:-.02em}
+#loader .lname em{font-style:italic;color:var(--brass-bright)}
+#loader .lname{position:relative;z-index:1;white-space:nowrap}
+#loader .lname span,#loader .lname em{display:inline-block;vertical-align:bottom}
+/* step 1: "Hello" fades in at the centre · step 2: "Acres" opens out beside it (the line stays centred as it grows) */
+#loader .lH,#loader .lx1{opacity:0;transform:scale(.92);filter:blur(6px);transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.8,.2,1),filter .9s ease}
+#loader .lx2{overflow:hidden;max-width:0}
+#loader .lx2{padding-left:0;transition:max-width 1.1s cubic-bezier(.65,0,.25,1),padding-left 1.1s cubic-bezier(.65,0,.25,1)}
+#loader .lx2 .lA{opacity:0;transition:opacity .8s ease .15s}
+#loader.s1 .lH,#loader.s1 .lx1{opacity:1;transform:none;filter:none}
+#loader.s3 .lx2{max-width:calc(var(--w2,4em) + .26em);padding-left:.26em}
+#loader.s3 .lx2 .lA{opacity:1}
+#loader .lbar{width:min(260px,60vw);height:1px;background:var(--outline-strong);position:relative;overflow:hidden}
+#loader .lbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--brass-bright);transition:width .45s ease}
+#loader .ltxt{font:400 10px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+#legalL{z-index:3;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 62% 50%,rgba(12,11,9,.45),rgba(12,11,9,.92))}
+#devL{z-index:3;background:#000}
+#devL canvas{position:absolute;inset:0;width:100%;height:100%}
+#brandL{z-index:3;background:var(--black);display:flex;flex-direction:column;justify-content:center;gap:16px;overflow:hidden}
+
+/* header */
+header{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(16px,4vw,48px)}
+.logo{font:500 15px var(--sans);letter-spacing:.01em;display:flex;align-items:center;gap:10px}
+.logo:before{content:"";width:7px;height:7px;background:var(--brass);transform:rotate(45deg)}
+.pill{font:500 13px var(--sans);background:var(--ivory);color:var(--black);border:0;border-radius:999px;padding:9px 20px;cursor:pointer;text-decoration:none}
+.pill.ghost{background:rgba(12,11,9,.55);color:var(--ivory);border:1px solid var(--outline-strong)}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 16px;transition:opacity .2s}
+.kick{font:400 11px var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--brass)}
+#intro h1{font:300 clamp(52px,6.8vw,96px)/1.03 var(--serif);letter-spacing:-.026em;margin:22px 0 22px;max-width:15ch}
+#intro h1 em,.card h2 em{font-style:italic;color:var(--brass-bright)}
+#intro p{max-width:560px;color:var(--muted);font-size:16px;line-height:1.6}
+#intro .ctas{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap;justify-content:center}
+#intro .ctas .pill{padding:13px 26px;font-size:14px}
+/* play-the-showreel: intro button + floating play/pause control */
+.playBtn{margin-top:26px;display:inline-flex;align-items:center;gap:14px;background:none;border:0;color:var(--ivory);cursor:pointer;font:400 11px var(--mono);letter-spacing:.22em;text-transform:uppercase;padding:6px}
+.playBtn .ring{width:52px;height:52px;border-radius:50%;border:1px solid var(--brass);color:var(--brass-bright);display:grid;place-items:center;transition:background .3s,color .3s,transform .3s}
+.playBtn .ring svg{margin-left:3px}
+.playBtn:hover .ring{background:var(--brass);color:var(--black);transform:scale(1.06)}
+/* intro layout: the headline sits on the middle of the globe (screen centre), the yellow line just above the globe on the
+   black, the paragraph and play button a little lower */
+#intro{display:flex;flex-direction:column;align-items:center;justify-content:center}   /* yellow line + headline + button as one block, centred on the screen */
+#intro .head{display:flex;flex-direction:column;align-items:center}
+#intro .head .kick{margin-bottom:clamp(14px,2vh,20px);color:var(--brass-bright);font-weight:400;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.75),0 0 30px rgba(0,0,0,.55)}   /* readable over the globe */
+#intro h1{margin:0}
+#intro .below{display:flex;flex-direction:column;align-items:center}
+#intro .below .playBtn{margin-top:clamp(22px,3.4vh,34px)}
+/* the paragraph sits low on the screen, where the SCROLL hint used to be */
+#intro p.foot{position:absolute;left:50%;bottom:clamp(76px,10vh,96px);transform:translateX(-50%);width:min(560px,calc(100% - 32px));margin:0}
+#intro .playBtn{display:inline-flex;align-items:center;gap:10px;background:var(--brass-bright);color:#14110a;border:0;border-radius:999px;
+  padding:14px 26px 14px 20px;font:700 15px var(--sans);letter-spacing:0;text-transform:none;text-shadow:none;cursor:pointer;
+  box-shadow:0 10px 30px -10px rgba(251,206,9,.5);transition:background-color .25s ease,color .25s ease,transform .25s ease}
+#intro .playBtn svg{flex:0 0 auto}
+#intro .playBtn.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .6s ease,visibility 0s linear .6s}
+/* hover: stays yellow; a soft white glow follows the mouse and the button lifts with a gold halo (same as the CTA buttons below) */
+#intro .playBtn{position:relative;isolation:isolate;overflow:hidden;--bx:50%;--by:50%}
+#intro .playBtn:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(circle at var(--bx) var(--by),rgba(255,255,255,.75) 0%,rgba(255,246,200,.35) 40%,transparent 75%)}
+#intro .playBtn:hover,#intro .playBtn:focus-visible{background:var(--brass-bright);color:#14110a;transform:translateY(-1px);box-shadow:0 10px 30px -8px rgba(251,206,9,.55)}
+#intro .playBtn:hover:before,#intro .playBtn:focus-visible:before{opacity:1}
+#playCtl{position:fixed;z-index:21;right:clamp(16px,4vw,48px);bottom:112px;display:flex;align-items:center;gap:10px;background:rgba(12,11,9,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--outline-strong);border-radius:999px;color:var(--ivory);padding:8px 16px 8px 12px;cursor:pointer;font:400 10px var(--mono);letter-spacing:.18em;text-transform:uppercase;opacity:0;pointer-events:none;transition:opacity .4s}
+#playCtl.show{opacity:1;pointer-events:auto}
+/* end of the showreel: SCROLL in a dark capsule so it reads over the bright satellite map */
+#endHint{z-index:12;padding:12px 18px 11px 20px;border-radius:999px;background:rgba(12,11,9,.78);border:1px solid rgba(251,206,9,.45);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 24px -8px rgba(0,0,0,.7);
+  color:#fff;font-weight:600;font-size:11px;letter-spacing:.3em;transition:opacity .6s}
+#endHint:before{height:22px;background:linear-gradient(var(--brass-bright),rgba(251,206,9,0));margin:0 auto 8px}
+#playCtl.atEnd{opacity:0!important;pointer-events:none!important;transition:opacity .6s}
+#playCtl .ico{width:10px;height:12px;border-left:3px solid var(--brass-bright);border-right:3px solid var(--brass-bright)}
+#playCtl.paused .ico{border:0;width:0;height:0;border-left:10px solid var(--brass-bright);border-top:6px solid transparent;border-bottom:6px solid transparent}
+#playCtl .prog{width:64px;height:1px;background:var(--outline-strong);position:relative}
+#playCtl .prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--brass-bright)}
+.scroll{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:5;font:400 10px var(--mono);letter-spacing:.3em;color:var(--dim);transition:opacity .3s}
+.scroll:before{content:"";display:block;width:1px;height:28px;background:linear-gradient(var(--dim),transparent);margin:0 auto 10px}
+
+/* the one card - fixed in place, content swaps with a fade */
+#card{position:fixed;z-index:10;left:clamp(16px,4vw,48px);top:50%;transform:translateY(-50%);width:min(420px,calc(100vw - 32px));
+  background:rgba(23,20,16,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--outline-strong);border-radius:6px;padding:28px 28px 26px;
+  opacity:0;transition:opacity .35s ease}
+#card.on{opacity:var(--cardOp,1)}
+#card.film{opacity:0!important}       /* phones: the card steps aside while the Earth Studio film (and its logo) is on screen */
+#card .kick{margin-bottom:16px}
+.card h2{font:300 clamp(30px,3vw,40px)/1.08 var(--serif);letter-spacing:-.022em;margin-bottom:14px}
+.card p{font-size:14.5px;line-height:1.62;color:var(--muted)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;margin-top:20px;padding-top:18px;border-top:1px solid var(--outline)}
+.facts div{font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.facts b{display:block;font:300 22px var(--serif);letter-spacing:-.01em;text-transform:none;color:var(--ivory);margin-bottom:3px}
+.checks{list-style:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--outline);display:grid;gap:9px}
+.checks li{font:400 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:10px;transition:color .3s}
+.checks li:before{content:"";width:12px;height:12px;border:1px solid var(--outline-strong);border-radius:50%;transition:all .3s}
+.checks li.on{color:var(--ivory)}
+.checks li.on:before{background:var(--brass);border-color:var(--brass);box-shadow:0 0 10px rgba(251,206,9,.6)}
+.places{list-style:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--outline);display:grid;gap:8px}
+.places li{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);opacity:.35;transition:opacity .3s}
+.places li.on{opacity:1}
+.places b{font:400 12px var(--mono);color:var(--brass-bright)}
+.sub{font:400 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin:-4px 0 10px;min-height:14px}
+.planbar{display:flex;gap:6px;margin-top:18px}
+.planbar span{flex:1;height:2px;background:var(--outline-strong);transition:background .3s}
+.planbar span.on{background:var(--brass)}
+.tag{display:inline-block;margin-top:18px;font:400 9.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--brass);border:1px solid rgba(232,180,0,.35);padding:5px 8px;border-radius:3px}
+
+/* stage bar */
+#bar{position:fixed;z-index:20;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:rgba(12,11,9,.6);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--outline);border-radius:999px;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
+#bar a{position:relative;flex:0 0 auto;font:400 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-decoration:none;padding:8px 12px;border-radius:999px;transition:color .3s,background .3s;white-space:nowrap}
+#bar a i{font-style:normal;color:var(--brass);margin-right:6px;opacity:.7}
+#bar a.on{color:var(--black);background:var(--ivory)}
+#bar a.on i{color:var(--black);opacity:.6}
+#bar a.done{color:var(--muted)}
+
+/* map markers */
+.pin{position:relative;width:16px;height:16px;transition:opacity .5s,transform .5s;transform:scale(0);opacity:0}
+.pin.show{transform:scale(1);opacity:1}
+.pin i{position:absolute;inset:4px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px rgba(255,236,190,.85)}
+.pin:before{content:"";position:absolute;inset:-10px;border:1.5px solid rgba(255,255,255,.8);border-radius:50%;animation:ring 2.4s ease-out infinite}
+@keyframes ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.beam{position:relative;width:2px;height:0;transition:height .9s cubic-bezier(.2,.8,.2,1),opacity .6s;opacity:0}
+.beam.show{height:min(30vh,250px);opacity:1}   /* shorter: the label stays on screen at the dive-end view */
+.beam:before{content:"";position:absolute;left:-3px;right:-3px;top:0;bottom:0;background:linear-gradient(to top,rgba(255,226,160,1),rgba(255,210,120,.6) 40%,rgba(255,200,100,0));filter:blur(2px);border-radius:4px}
+.beam:after{content:"";position:absolute;left:50%;bottom:-14px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle,rgba(255,236,190,1),rgba(255,200,100,0) 70%)}
+.lbl{font:400 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;background:rgba(23,20,16,.85);border:1px solid var(--outline-strong);color:var(--ivory);padding:7px 10px;border-radius:4px;white-space:nowrap;opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s;position:relative}
+.lbl small{display:block;color:var(--brass);font-size:9.5px;margin-top:3px;letter-spacing:.08em}
+.lbl.show{opacity:1;transform:none}
+.lbl:after{content:"";position:absolute;left:50%;bottom:-8px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--brass-bright);box-shadow:0 0 8px var(--brass-bright)}
+.plot001{font:400 10px var(--mono);letter-spacing:.2em;color:var(--brass-bright);text-align:center;opacity:0;transition:opacity .5s;text-shadow:0 2px 12px rgba(0,0,0,.8);margin-bottom:6px}
+.plot001 b{display:block;font:300 44px var(--serif);letter-spacing:-.02em;color:var(--ivory)}
+.plot001.show{opacity:1}
+#diveGlow{position:absolute;z-index:2;margin:-8px 0 0 -8px}
+#diveGlow.pin.show,.pin.big.show{transform:scale(1.8)}   /* the plot's glow, kept on the film (the site is at its centre) */
+.write{font:300 italic 18px var(--serif);color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.85);white-space:nowrap;clip-path:inset(0 100% 0 0);transition:clip-path 1.2s ease}
+.write.show{clip-path:inset(0 0 0 0)}
+.write:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brass-bright);margin:0 8px;box-shadow:0 0 10px var(--brass-bright);vertical-align:2px}
+
+/* legal desk */
+.desk{position:relative;margin-left:min(28vw,380px);width:min(470px,80vw);aspect-ratio:1/1.22;background:linear-gradient(160deg,#4d3b2b,#2c2117);border-radius:6px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.paper{position:relative;width:92%;height:94%;background:#f4efe4;color:#2a2620;border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,.35);padding:22px;overflow:hidden}
+.paper h4{font:400 10px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#7a6446}
+.paper .t{font:300 22px var(--serif);margin:6px 0 2px}
+.paper .s{font-size:11px;color:#7d7566;margin-bottom:8px}
+.paper img{width:100%;height:40%;object-fit:contain;margin:4px 0 8px}
+.paper ul{list-style:none;font-size:12px;line-height:1.95}
+.paper li{opacity:0;transform:translateX(-10px);transition:all .4s}
+.paper li.show{opacity:1;transform:none}
+.paper li:before{content:"✓";color:#14110a;font-weight:600;margin-right:8px}
+.stamp{position:absolute;right:7%;bottom:15%;font:500 clamp(24px,4vw,36px) var(--mono);letter-spacing:.1em;color:#a8321f;border:3px solid #a8321f;border-radius:6px;padding:6px 14px;transform:rotate(-14deg) scale(2.4);opacity:0;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .2s;mix-blend-mode:multiply}
+.stamp.show{transform:rotate(-14deg) scale(1);opacity:.85}
+.ph{position:absolute;top:10px;right:10px;font:400 8.5px var(--mono);letter-spacing:.1em;background:var(--brass);color:var(--black);padding:3px 6px;border-radius:3px}
+
+/* development */
+/* development film: a dot on the feature, a thin line up to its name; follows the feature while the camera passes it */
+#devCalls{position:absolute;inset:0;pointer-events:none;z-index:2}
+.dcall{position:absolute;left:0;top:0;opacity:0;transition:opacity .35s ease;will-change:transform}
+.dcall i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--brass-bright);box-shadow:0 0 0 4px rgba(251,206,9,.25),0 0 14px rgba(251,206,9,.8)}
+.dcall b{position:absolute;left:0;bottom:0;width:1.5px;height:var(--lh,86px);background:linear-gradient(rgba(255,255,255,.95),rgba(255,255,255,.4));transform-origin:top;transform:scaleY(0);transition:transform .5s cubic-bezier(.2,.7,.2,1) .12s}
+.dcall.on b{transform:scaleY(1)}
+.dcall i{opacity:0;transform:scale(.4);transition:opacity .25s ease .5s,transform .35s ease .5s}
+.dcall.on i{opacity:1;transform:none}
+.dcall span{transform:translateY(-10px);transition:transform .45s ease}
+.dcall.on span{transform:none}
+.dcall span{position:absolute;left:-1px;bottom:calc(var(--lh,86px) + 8px);white-space:nowrap;font:600 15px var(--sans);letter-spacing:.01em;color:#fff;
+  padding:6px 12px;border-radius:999px;background:rgba(12,11,9,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.22)}
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){.dcall span{font-size:12.5px;padding:5px 10px}.dcall{--lh:56px}}
+#devHud{position:absolute;right:clamp(16px,4vw,48px);top:50%;transform:translateY(-50%);text-align:right}
+#devHud .count{font:300 64px var(--serif);letter-spacing:-.02em;line-height:1}
+#devHud .count small{font:400 11px var(--mono);letter-spacing:.2em;color:var(--dim);margin-left:8px}
+#devHud ul{list-style:none;margin-top:16px;display:grid;gap:8px}
+#devHud li{font:400 10px var(--mono);letter-spacing:.2em;color:var(--dim);transition:color .3s}
+#devHud li.on{color:var(--brass-bright)}
+#devHud li.on:after{content:" ●"}
+
+/* concept scan: a glowing line sweeps over the land between concepts */
+#scan{position:fixed;z-index:4;pointer-events:none;opacity:0;height:0}
+#scan .trail{position:absolute;left:0;right:0;bottom:0;height:170px;background:linear-gradient(to top,rgba(251,206,9,.62),rgba(251,206,9,.08) 70%,rgba(251,206,9,0));
+  -webkit-mask:repeating-linear-gradient(0deg,#000 0 1px,rgba(0,0,0,.35) 1px 5px);mask:repeating-linear-gradient(0deg,#000 0 1px,rgba(0,0,0,.35) 1px 5px)}
+#scan .line{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#fff1b0;box-shadow:0 0 16px 4px rgba(251,206,9,.85),0 0 60px 10px rgba(251,206,9,.35)}
+#scan .tx{position:absolute;right:0;bottom:10px;font:400 10px var(--mono);letter-spacing:.2em;color:var(--brass-bright);text-shadow:0 1px 8px rgba(0,0,0,.9);white-space:nowrap}
+
+/* concept title, beside the plan */
+#planTitle{position:fixed;z-index:9;right:clamp(16px,4vw,56px);top:96px;text-align:right;opacity:0;transition:opacity .4s;pointer-events:none;max-width:46vw}
+#planTitle .n{font:400 11px var(--mono);letter-spacing:.24em;color:var(--brass);text-transform:uppercase}
+#planTitle .n b{font-weight:500;color:var(--ivory)}
+#planTitle h3{font:300 clamp(34px,4vw,56px)/1.02 var(--serif);letter-spacing:-.025em;margin:10px 0 8px;text-shadow:0 4px 30px rgba(0,0,0,.6);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+#planTitle h3 em{font-style:italic;color:var(--brass-bright)}
+#planTitle .stats{font:400 11px var(--mono);letter-spacing:.14em;color:var(--muted);text-transform:uppercase;transition:opacity .25s}
+#planTitle .chips{display:flex;gap:6px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+#planTitle .chips span{font:400 9.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);border:1px solid var(--outline-strong);padding:5px 8px;border-radius:999px;background:rgba(12,11,9,.5);transition:all .3s}
+#planTitle .chips span.on{color:var(--black);background:var(--brass-bright);border-color:var(--brass-bright)}
+#planTitle.swap h3,#planTitle.swap .stats{opacity:0;transform:translateY(12px)}
+
+/* brand: words only, over the moving grid */
+#brandL:before{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,rgba(12,11,9,.96) 0%,rgba(12,11,9,.75) 30%,rgba(12,11,9,0) 62%)}
+.brandText{position:absolute;z-index:3;left:clamp(16px,4vw,48px);top:50%;transform:translateY(-50%);max-width:470px}
+.brandText h2{font:300 clamp(40px,4.8vw,68px)/1.02 var(--serif);letter-spacing:-.026em;margin:18px 0 18px}
+.brandText h2 em{font-style:italic;color:var(--brass-bright)}
+.brandText p{font-size:15.5px;line-height:1.62;color:var(--muted);max-width:400px}
+.brandText .tag{margin-top:22px}
+
+/* brand grid */
+.row{display:flex;gap:16px;will-change:transform;padding-left:min(30vw,400px)}
+.tile{flex:0 0 auto;width:clamp(170px,19vw,260px);aspect-ratio:4/5;border-radius:6px;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:14px;font:400 10px var(--mono);letter-spacing:.14em;color:var(--ivory);border:1px solid var(--outline)}
+.tile.wide{aspect-ratio:16/11;width:clamp(240px,28vw,380px)}
+#brandL .tile{height:clamp(170px,27vh,270px);width:auto;aspect-ratio:var(--ar,1.6);border:0}   /* no light outline: it showed as a thin line under the dark fade */
+#brandL .tile:after{inset:-1px;border-radius:inherit}   /* each tile in its photo's own shape */
+.tile{background:#14110d center/cover no-repeat}
+.tile:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 100% 100%,rgba(12,11,9,.96) 0,rgba(12,11,9,.9) 34px,rgba(12,11,9,0) 110px),linear-gradient(transparent 45%,rgba(12,11,9,.85))}   /* dark fade in the bottom-right corner hides the image generator's mark */
+.tile span{position:relative;z-index:1;font:600 13px var(--sans);letter-spacing:.02em;color:#fff;text-transform:none}
+
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){
+  #card{top:auto;bottom:72px;transform:none;padding:20px}
+  .card h2{font-size:28px}
+  .card p{font-size:13.5px}
+  #side{background:linear-gradient(0deg,rgba(12,11,9,.8) 0%,rgba(12,11,9,.2) 45%,rgba(12,11,9,0) 60%)}
+  .desk{margin:0 0 30vh}
+  .row{padding-left:16px}
+  #devHud{top:90px;transform:none}
+  #devHud .count{font-size:40px}
+  #planTitle{top:76px;max-width:none;left:16px;right:16px}
+  #planTitle .chips{display:none}
+  .brandText{top:auto;bottom:90px;transform:none;right:16px}
+  #brandL:before{background:linear-gradient(0deg,rgba(12,11,9,.96) 0%,rgba(12,11,9,.7) 40%,rgba(12,11,9,0) 70%)}
+  .scroll{display:none}
+}
+
+/* ---- TEXT-ONLY: no card boxes anywhere - just the words, kept legible with soft shadows ---- */
+#card,.lbl,#bar,#planTitle .chips span{background:transparent!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+#card{padding:0}
+#card *,#planTitle *,.lbl,.lbl small,#bar a,.brandText *,#devHud *{text-shadow:0 1px 2px rgba(0,0,0,.75),0 2px 18px rgba(0,0,0,.55)}
+.card p{color:rgba(242,239,233,.86)}
+.facts,.checks,.places{border-top-color:rgba(242,239,233,.18)}
+.facts div{color:rgba(242,239,233,.62)}
+.tag{border:0;padding:0;color:var(--brass-bright)}
+.tag:before{content:"- "}
+/* step bar: plain text, the current step in brass with a thin underline */
+#bar{padding:0;gap:2px}
+#bar a.on{background:transparent!important;color:var(--brass-bright)!important}
+#bar a.on i{color:var(--brass-bright)!important;opacity:1}
+#bar a.on:after{content:"";position:absolute;left:12px;right:12px;bottom:3px;height:1px;background:var(--brass-bright)}
+/* concept title: soft shade behind it + brighter small text */
+#planTitle:before{content:"";position:absolute;inset:-60px -60px -40px -120px;z-index:-1;background:radial-gradient(ellipse at 70% 40%,rgba(12,11,9,.6),rgba(12,11,9,0) 70%)}
+#planTitle .stats,#planTitle .chips span{color:rgba(242,239,233,.85)!important}
+/* concept chips: plain text */
+#planTitle .chips span{padding:4px 6px}
+#planTitle .chips span.on{color:var(--brass-bright)!important;background:transparent!important}
+/* soft fade at the bottom so the step bar stays readable over bright imagery */
+body:after{content:"";position:fixed;left:0;right:0;bottom:0;height:120px;z-index:15;pointer-events:none;background:linear-gradient(0deg,rgba(12,11,9,.75),rgba(12,11,9,0))}
+.lbl:after{bottom:-15.5px!important}   /* dot centred on the map point (label lifted 12 px) */
+/* map labels: text over the dot */
+.lbl{padding:4px 0;font-size:10.5px}
+/* a little more shade behind the text column now that the cards are gone */
+#side{background:linear-gradient(90deg,rgba(12,11,9,.82) 0%,rgba(12,11,9,.45) 30%,rgba(12,11,9,0) 52%)}
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){ #side{background:linear-gradient(0deg,rgba(12,11,9,.9) 0%,rgba(12,11,9,.45) 40%,rgba(12,11,9,0) 62%)} }
+
+/* ==== LUXURY PASS: champagne gold, brighter ivory, serif-italic labels instead of mono caps, a filmic grade on the
+   imagery, and the showreel text moved in to the left of centre so it reads together with the visuals ==== */
+:root{
+  --ivory:#faf6ec; --muted:rgba(250,246,236,.9); --dim:rgba(250,246,236,.66);
+  --brass:#e8b400; --brass-bright:#fbce09; --outline:rgba(250,246,236,.14); --outline-strong:rgba(250,246,236,.22);
+  --mono:"Plus Jakarta Sans",system-ui,sans-serif;
+  --col:max(clamp(16px,4vw,48px),calc(50% - 520px));          /* left edge of the text column */
+  --pop:0 1px 1px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.55),0 8px 40px rgba(0,0,0,.45);
+}
+/* grade: deeper shadows, calmer saturation, a warm cast in the highlights */
+#map canvas,.seq canvas,#devL canvas{filter:contrast(1.1) saturate(.88) sepia(.08) brightness(.96)}
+#hero .far img{filter:contrast(1.06) saturate(.95) sepia(.05)}
+#grade{position:fixed;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(ellipse 115% 95% at 55% 45%,rgba(12,11,9,0) 52%,rgba(12,11,9,.5) 100%)}
+/* labels: champagne serif italic, sentence case */
+.kick{font:italic 300 18px/1.3 var(--serif);letter-spacing:.005em;text-transform:none;color:var(--brass-bright)}
+#hero .ht .kick{font-size:clamp(26px,2.4vw,34px);color:var(--ivory)}
+.facts div,.checks li,.sub,.tag,.lbl,.lbl small,#planTitle .n,#planTitle .stats,#planTitle .chips span,#devHud li,.playBtn,#playCtl,#loader .ltxt,.plot001{
+  text-transform:none;letter-spacing:.02em;font-family:var(--sans)}
+.facts div{font-size:12px}
+.checks li{font-size:13px;letter-spacing:.01em}
+.sub{font:italic 300 16px var(--serif);color:var(--brass-bright)}
+.tag{font-size:12px}
+.lbl{font-size:14.5px;font-weight:500}
+.lbl small{font-size:12.5px}
+#planTitle .stats{font-size:13px}
+#bar a{font:500 12px var(--sans);letter-spacing:.02em;text-transform:none;color:rgba(250,246,236,.7)}
+#bar a i{font:italic 300 12px var(--serif);color:var(--brass-bright);opacity:.9}
+.playBtn{font-size:13px;font-weight:500}
+/* text that pops: brighter, larger, crisp layered shadow */
+.card h2{font-size:clamp(34px,3.3vw,50px);line-height:1.04;color:var(--ivory)}
+.card p{font-size:16px;line-height:1.6;color:var(--muted);max-width:42ch}
+.facts b{font-size:26px}
+#card *,#planTitle *,.lbl,.lbl small,#bar a,.brandText *,#devHud *,#intro h1,#intro p{text-shadow:var(--pop)}
+#intro p{color:var(--muted);font-size:17px}
+.brandText p{color:var(--muted);font-size:16.5px}
+.card h2 em,#intro h1 em,.brandText h2 em,#planTitle h3 em{color:var(--brass-bright)}
+.pill{background:var(--ivory)}
+.pill.ghost{background:rgba(12,11,9,.45);border-color:rgba(236,210,159,.4)}
+.logo:before{display:none}
+.logo img{height:30px;width:auto;display:block;border-radius:2px}
+@media (max-width:760px){.logo img{height:24px}}
+/* showreel text: left of centre on wider screens, with the shade following it */
+@media (min-width:761px) and (orientation:landscape), (min-width:1101px){
+  #card{left:var(--col);width:min(470px,calc(100vw - 32px))}
+  .brandText{left:var(--col);max-width:500px}
+  #side,#seq-dive:after{background:radial-gradient(ellipse 620px 85% at calc(var(--col) + 220px) 50%,rgba(12,11,9,.74) 0%,rgba(12,11,9,.42) 50%,rgba(12,11,9,0) 100%)}
+  #brandL:before{background:linear-gradient(90deg,rgba(12,11,9,.9) 0%,rgba(12,11,9,.8) calc(var(--col) + 420px),rgba(12,11,9,0) calc(var(--col) + 760px))}
+  .row{padding-left:calc(var(--col) + 520px)}
+  #legalL:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 640px 85% at calc(var(--col) + 220px) 50%,rgba(12,11,9,.8) 0%,rgba(12,11,9,.5) 50%,rgba(12,11,9,0) 100%)}
+}
+/* AI foreground (person + ridge in one image, 2808x688): person top 3.3%, his feet / the rock top 53.1% of its height.
+   68vh tall -> he is ~34vh; bottom -10vh puts the rock top at ~78% of the screen; sides crop evenly on narrow screens */
+#hero .fg.ai{top:auto;--fh:min(68vh,92vw);bottom:calc(var(--fh) * -.147);height:var(--fh);overflow:hidden}   /* phones: person min(34vh,46vw) as before */
+#hero .fg.ai .rockman{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+
+/* ---- TEST: no dark shades behind any text (user check, 28 Nov). Text keeps only its own shadow.
+   To undo: delete this block (a copy with the shades is draft1_with_text_shades.html). ---- */
+#side, #seq-dive:after, #legalL:after, #planTitle:before, body:after, #hero .tint{display:none!important}   /* branding keeps its shade */
+#shade{background:radial-gradient(ellipse at center,rgba(12,11,9,0) 45%,rgba(12,11,9,.55) 100%)!important}   /* globe: soft edge vignette only, nothing behind the headline */
+
+/* ================================================================ after the showreel (Why partner … FAQs)
+   Brand colours from the Hello Acres logo: logo yellow, white and cream grounds, near-black text. No greens.
+   Type and wording as before (Fraunces + Plus Jakarta). */
+header{transition:background .3s ease,border-color .3s ease;border-bottom:1px solid transparent}
+/* over the sections: no bar, just the logo and the button */
+header.solid{background:transparent}
+header.solid .pill{background:#14110a;color:#fff9e9}
+header.solid.onDark .pill{background:var(--brass-bright);color:#14110a}   /* over the black band */
+/* Enquire button in the header: on mouse hover the colours swap to their opposite */
+header .pill{transition:background-color .25s ease,color .25s ease,box-shadow .25s ease}
+header .pill:hover,header .pill:focus-visible{background:#14110a;color:#faf6ec}                                   /* over the showreel: ivory -> black */
+header.solid .pill:hover,header.solid .pill:focus-visible{background:var(--brass-bright);color:#14110a}           /* over light sections: black -> yellow */
+header.solid.onDark .pill:hover,header.solid.onDark .pill:focus-visible{background:#14110a;color:var(--brass-bright);box-shadow:inset 0 0 0 1.5px var(--brass-bright)}   /* over black: yellow -> black */
+#after{will-change:transform;position:fixed!important;left:0;right:0;top:0;
+  --white:#ffffff; --cream:#fff8e6; --yellow:#fbce09; --gold:#e0a800; --ink:#14110a; --inkM:#4a463c;
+  --amber:#7a5a00; --line:rgba(20,17,10,.12);
+  position:relative;z-index:18;background:var(--white);color:var(--ink)}
+#after .axIn{width:min(1180px,calc(100% - 2*clamp(16px,4vw,48px)));margin:0 auto}
+#after .ax{padding:clamp(84px,12vh,136px) 0;background:var(--white)}
+#after .ax.alt{background:var(--cream)}
+#after p{text-wrap:pretty}
+.axH{font:400 clamp(34px,4vw,56px)/1.08 var(--serif);letter-spacing:-.022em;color:var(--ink);text-wrap:balance;text-align:center;max-width:22ch;margin:0 auto}
+.axLead{margin:22px auto 0;max-width:60ch;text-align:center;font-size:clamp(16.5px,1.3vw,18.5px);line-height:1.65;color:var(--inkM)}
+.fill{border-bottom:1px dashed currentColor;color:var(--amber)}                       /* a placeholder to fill in */
+#after .pill{background:var(--ink);color:var(--yellow);padding:14px 28px;font-size:14px;font-weight:600;white-space:nowrap;border-radius:999px}
+#after .pill:hover{background:#2c2618}
+#after a:focus-visible,#after summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+/* why partner: six white cards on cream, each topped with the logo yellow */
+#why{background:var(--cream)!important}
+.args{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:clamp(48px,7vh,72px)}
+.arg{background:var(--white);border:1px solid var(--line);border-top:5px solid var(--yellow);border-radius:20px;padding:32px 30px 34px}
+.arg h3{font:400 clamp(21px,1.7vw,24px)/1.22 var(--serif);letter-spacing:-.01em;color:var(--ink);margin-bottom:14px}
+.arg p{font-size:15.5px;line-height:1.66;color:var(--inkM)}
+/* call-to-action band: logo yellow, black type, black button (the logo's own pairing) */
+.ctaStrip{background:var(--cream);padding:0 0 clamp(56px,8vh,88px)}
+.ax:not(.alt):not(#why) + .ctaStrip{background:var(--white)}
+.ctaStrip .axIn{display:flex;align-items:center;justify-content:space-between;gap:20px 32px;flex-wrap:wrap;
+  background:var(--yellow);border-radius:20px;padding:30px clamp(24px,3vw,44px)}
+.ctaStrip p{font:italic 400 clamp(20px,1.8vw,26px)/1.3 var(--serif);color:var(--ink)}
+/* myths: white cards on cream */
+.myths{margin-top:clamp(48px,7vh,72px);display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.myth{background:var(--cream);border:1px solid var(--line);border-radius:20px;padding:30px 32px 32px}
+.myth .mk{display:inline-block;font:600 12.5px var(--sans);letter-spacing:.02em;color:var(--ink);background:var(--yellow);border-radius:999px;padding:5px 12px;margin-bottom:16px}
+.myth .mq{font:italic 400 clamp(21px,1.9vw,26px)/1.28 var(--serif);letter-spacing:-.01em;color:var(--ink);margin-bottom:14px}
+.myth .ma{font-size:15.5px;line-height:1.66;color:var(--inkM)}
+/* why now: the one full yellow band */
+/* North of Bengaluru: black band, white bold text, logo yellow on the key words, the honest line and the point labels */
+#now{background:var(--ink)!important;color:var(--white)}
+#now .axH{color:var(--white);text-align:left;margin:0;font-weight:600}
+#now .axH em{font-style:normal;color:var(--yellow)}
+.nowGrid{display:grid;grid-template-columns:1.3fr .9fr;gap:clamp(14px,5vw,80px);align-items:stretch}   /* text left, cards right at every screen size */
+#now .axH{font-size:clamp(22px,4vw,60px);line-height:1.08;max-width:none}
+.nowCopy{display:flex}
+.honest{margin-top:clamp(16px,3vh,32px);padding-left:clamp(10px,1.4vw,20px);border-left:3px solid var(--yellow);font:italic 500 clamp(14px,1.75vw,25px)/1.4 var(--serif);color:var(--white);max-width:34ch}
+.nowCopy p{font-size:16.5px;line-height:1.68;color:rgba(255,255,255,.9);font-weight:500;margin-bottom:18px}
+#now .fill{color:var(--yellow)}
+.points{list-style:none;margin-top:0;display:grid;gap:clamp(8px,1vw,12px);grid-auto-rows:1fr;flex:1}   /* cards stretch to the height of the headline column */
+.points li{display:flex;align-items:center;padding:clamp(10px,1.4vw,20px) clamp(11px,1.6vw,24px);border-radius:clamp(10px,1vw,16px);
+  background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.025) 60%);border:1px solid rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -24px rgba(0,0,0,.8);
+  font-size:clamp(10.5px,1vw,14px);line-height:1.5;font-weight:500;color:rgba(255,255,255,.72)}
+.points b{display:block;margin-bottom:clamp(2px,.4vw,6px);font:600 clamp(12.5px,1.35vw,20px)/1.2 var(--serif);letter-spacing:-.005em;color:var(--yellow)}
+#after #now + .ctaStrip{background:var(--ink);padding-top:0}
+/* its CTA: no panel, white line straight on the black band, yellow button with black text */
+#after #now + .ctaStrip .axIn{background:transparent;width:min(1000px,calc(100% - 2*clamp(16px,4vw,48px)));padding:28px clamp(24px,3vw,40px);justify-content:center;gap:16px 28px}
+#after #now + .ctaStrip p{font-weight:300;color:var(--white)}
+#after #now + .ctaStrip .pill,#after #now + .ctaStrip .pill:hover{background:var(--yellow);color:var(--ink);font-size:16.5px;font-weight:700;padding:19px 30px 19px 36px;gap:12px}
+#after #now + .ctaStrip .pill .arr{width:20px;height:20px}
+.nowGrid>div:first-child{display:flex;flex-direction:column;justify-content:center}   /* text sits centred against the card column */
+@media (max-width:560px){#after #now + .ctaStrip .pill,#after #now + .ctaStrip .pill:hover{font-size:15px;padding:16px 22px 16px 26px;gap:10px;max-width:100%}}
+#after #now + .ctaStrip .pill:before{background:radial-gradient(circle at var(--bx) var(--by),rgba(255,255,255,.6) 0%,rgba(255,255,255,.2) 45%,transparent 75%)}
+/* founder: the founder's own photo on the left, the quoted letter on the right, CTA centred below */
+.founderGrid{display:grid;grid-template-columns:minmax(220px,.8fr) 1.2fr;gap:clamp(32px,4.4vw,64px);align-items:center}
+#after #founder{padding-top:clamp(150px,20vh,220px)}
+#founder .axH{text-align:left;margin:0;font-size:clamp(28px,2.85vw,41px);font-weight:600;line-height:1.12}
+#founder .axH em{font-style:normal;color:var(--yellow)}
+.portrait{margin:0;border-radius:20px;overflow:hidden;aspect-ratio:5/6;background:#d9c7a4}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
+.letter{margin-top:clamp(14px,2vh,20px);max-width:58ch}
+.letter p,.letter .sign{font:400 clamp(14px,1.04vw,15px)/1.6 var(--serif);color:var(--ink);margin:0 0 14px}
+.letter .q{color:var(--ink)}
+.cred{list-style:none;margin-top:clamp(14px,2vh,18px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cred li{background:var(--ink);border-radius:14px;padding:10px 13px 11px;color:rgba(255,255,255,.72);
+  font:500 11px/1.4 var(--sans);box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+.cred li b{display:block;margin-bottom:2px;font:600 clamp(14px,1.1vw,16px)/1.15 var(--serif);letter-spacing:-.01em;color:var(--yellow)}
+.cred li b .fill{color:var(--yellow)}
+#after .founderCta{display:flex;justify-content:center;align-items:center;gap:14px 24px;flex-wrap:wrap;text-align:center;
+  margin:clamp(64px,9vh,96px) auto 0}
+.founderCta > span{font:italic 300 clamp(20px,1.8vw,26px) var(--serif);color:var(--ink)}
+#after .founderCta .pill{color:var(--yellow);font-size:16.5px;font-weight:700;padding:19px 30px 19px 36px;gap:12px}
+#after .founderCta .pill .arr{width:20px;height:20px}
+@media (max-width:640px){
+  .founderGrid{grid-template-columns:1fr;gap:28px}
+  .portrait{max-width:420px}
+}
+@media (max-width:420px){.cred{grid-template-columns:1fr}}
+/* what you get: a white table panel on cream, yellow header row */
+.deliver{width:100%;border-collapse:separate;border-spacing:0;margin-top:clamp(48px,7vh,72px);background:var(--white);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.deliver th{text-align:left;font:700 13.5px var(--sans);letter-spacing:.01em;color:var(--ink);background:var(--yellow);padding:18px 28px}
+.deliver td{vertical-align:top;padding:18px 28px;border-top:1px solid var(--line)}
+.deliver tbody tr:first-child td{border-top:0}
+.deliver td:first-child{width:46%;font:400 clamp(17px,1.35vw,20px)/1.35 var(--serif);color:var(--ink)}
+.deliver td:last-child{font-size:15.5px;line-height:1.6;color:var(--inkM)}
+/* testimonials: cream quote cards with a yellow rule */
+.quotes{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:clamp(48px,7vh,72px)}
+.quote{background:var(--cream);border-radius:20px;padding:34px 36px 30px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;border-left:5px solid var(--yellow)}
+.quote blockquote{font:italic 400 clamp(21px,1.8vw,26px)/1.32 var(--serif);letter-spacing:-.01em;color:var(--ink)}
+.quote figcaption{font-size:14px;color:var(--inkM)}
+/* is this for you: a yellow card and a white card */
+.fitGrid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:clamp(48px,7vh,72px)}
+.fitCol{border-radius:20px;padding:34px 34px 26px}
+.fitCol h3{font:400 clamp(22px,1.8vw,26px) var(--serif);margin-bottom:14px;color:var(--ink)}
+.fitCol ul{list-style:none;display:grid}
+.fitCol li{position:relative;padding:14px 0 14px 26px;font-size:16px;line-height:1.55;border-top:1px solid rgba(20,17,10,.14)}
+/* fit cards (swapped): both white, "not for you" on the left, "for you" on the right; green checks / red crosses */
+.fitCol li{padding-left:32px}
+.fitCol li:before{content:"";position:absolute;left:0;top:calc(14px + .775em - 9px);width:18px;height:18px;background:center/contain no-repeat;transform:none}
+.fitCol.yes{background:var(--white);border:1px solid var(--line);box-shadow:0 24px 50px -30px rgba(20,17,10,.35)}
+.fitCol.yes h3{color:var(--ink)}
+.fitCol.yes li{color:#2e2a1f}
+.fitCol.yes li:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.fitCol.yes .fill{color:var(--amber)}
+.fitCol.no{background:var(--white);border:1px solid var(--line);box-shadow:0 24px 50px -30px rgba(20,17,10,.35)}
+.fitCol.no h3{color:var(--ink)}
+.fitCol.no li{color:#2e2a1f}
+.fitCol.no li:before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")}
+/* fit headline: same two-line treatment as the Myths headline */
+#after #fit .axH{text-align:center;margin:0 auto;max-width:none;font:600 clamp(23px,1.95vw,28px)/1.12 var(--serif);color:var(--yellow)}
+#after #fit .axH strong{display:block;font-weight:600;font-size:clamp(48px,4.45vw,64px);line-height:1.05;letter-spacing:-.028em;color:var(--ink);margin-top:4px}
+/* its CTA: black panel like the Myths CTA, line and button sitting close together */
+#after #fit + .ctaStrip.dark .axIn{width:min(1180px,calc(100% - 2*clamp(16px,4vw,48px)));gap:12px 18px}
+/* FAQs: centred heading, plain rows with a plus */
+.faqGrid{display:block}
+.faqs{max-width:900px;margin:clamp(40px,6vh,64px) auto 0}
+/* FAQs: liquid-glass accordion (native port of the LiquidGlassAccordion component) - frosted rounded panels on plain white, one open at a time, chevron turns, answer height eases open/closed */
+#after #faq{position:relative;overflow:hidden;isolation:isolate;background:var(--white)}
+.faqs{display:grid;gap:8px}
+.faqs details{--lg-text:var(--ink);--lg-text2:rgba(20,17,10,.62);--lg-muted:rgba(20,17,10,.38);
+  border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.52));
+  -webkit-backdrop-filter:blur(17px) saturate(160%);backdrop-filter:blur(17px) saturate(160%);
+  border:1px solid rgba(20,17,10,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(0,0,0,.04),0 8px 24px -14px rgba(20,17,10,.16);
+  transition:box-shadow .3s ease,border-color .3s ease,background .3s ease}
+#after #faq .axH{text-align:center;margin:0 auto;max-width:none;font:600 clamp(48px,4.45vw,64px)/1.05 var(--serif);letter-spacing:-.028em;color:var(--ink)}
+.faqs details[open]{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7));border-color:rgba(224,168,0,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.04),0 18px 40px -20px rgba(20,17,10,.24)}
+.faqs summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;padding:18px 22px;
+  font:600 16px/1.4 var(--sans);color:var(--lg-text);transition:color .2s ease;-webkit-tap-highlight-color:transparent}
+.faqs summary::-webkit-details-marker{display:none}
+.faqs summary > span{flex:1}
+.faqs summary:hover,.faqs details[open] summary{color:var(--lg-text)}
+.faqs summary:active{transform:scale(.995)}
+.faqs .chev{flex:0 0 auto;width:18px;height:18px;fill:none;stroke:var(--lg-muted);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease,stroke .2s ease}
+.faqs details[open] .chev{transform:rotate(180deg);stroke:var(--ink)}
+.faqs .faqBody{overflow:hidden}
+.faqs details p{padding:0 54px 20px 22px;font-size:15px;line-height:1.7;color:var(--lg-text2);max-width:72ch}
+#after .faqs summary:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:16px}
+@media (max-width:560px){.faqs summary{padding:16px 18px;font-size:15px}.faqs details p{padding:0 18px 18px}}
+@media (prefers-reduced-motion:reduce){.faqs details,.faqs summary,.faqs .chev{transition:none}}
+/* "Here's who we work best with" (+ its CTA) fills a desktop screen so "Common Questions" stays below it; FAQ fits one screen (1440x900) */
+#after #fit{padding-top:clamp(72px,11vh,104px);padding-bottom:clamp(32px,5vh,48px)}
+#after #fit .axH{font-size:clamp(18px,1.55vw,22px)}
+#after #fit .axH strong{font-size:clamp(36px,3.75vw,54px)}
+#after #fit .fitGrid{margin-top:clamp(26px,4.4vh,42px);gap:20px}
+@media (min-width:761px){
+  #fit .fitCol{padding:28px 32px 20px}
+  #fit .fitCol h3{font-size:clamp(20px,1.6vw,23px);margin-bottom:10px}
+  #fit .fitCol li{padding-top:12px;padding-bottom:12px;font-size:15.5px;line-height:1.5}
+  #fit .fitCol li:before{top:calc(12px + .75em - 9px)}
+}
+#after #fit + .ctaStrip{padding-bottom:clamp(48px,8vh,80px)}
+#after #fit + .ctaStrip .axIn{padding:24px clamp(20px,3vw,40px)}
+#after #fit + .ctaStrip .pill{padding:17px 28px 17px 32px;font-size:16px}
+#after #faq{padding-top:clamp(56px,8vh,76px);padding-bottom:clamp(48px,7vh,64px)}
+#after #faq .axH{font-size:clamp(34px,3.3vw,48px)}
+#after #faq .faqs{margin-top:clamp(20px,3.2vh,30px);gap:6px}
+.faqs summary{padding:12px 20px;font-size:15px}
+.faqs details p{padding:0 50px 14px 20px;font-size:14.5px;line-height:1.65}
+.faqs .chev{width:16px;height:16px}
+/* ---- Why partner: compact 3D tilt cards (native port of the animated-3d-card prompt, logo palette) ---- */
+#why{--rowH:clamp(232px,calc((100svh - 362px)/2),330px);min-height:100svh;display:flex;align-items:center;
+  padding:calc(80px + 1.5vh) 0 clamp(36px,6vh,60px)!important}
+#why .whyK{text-align:center;font:italic 400 20px/1.2 var(--serif);color:var(--yellow);margin-bottom:10px}
+#why .axH{font-size:clamp(33px,2.9vw,42px);line-height:1.12;max-width:none;color:var(--ink);font-weight:600}
+#why .axH strong{display:block;font-weight:600;font-size:1.36em;line-height:1.05;letter-spacing:-.028em;color:var(--ink);margin-top:2px}
+#why .axH em{font-style:normal;color:var(--yellow)}
+#why .axLead{margin-top:12px;max-width:none;font-size:clamp(14px,1.05vw,15.5px);line-height:1.55}
+.c3Grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(var(--rowH),1fr);gap:16px;
+  width:min(100%,calc(3*1.34*var(--rowH) + 32px));margin:clamp(34px,5.5vh,56px) auto 0;perspective:1500px}
+.c3W{transform-style:preserve-3d;opacity:0;transform:translateY(40px) rotateX(-15deg) scale(.95);
+  transition:opacity .6s ease,transform .8s cubic-bezier(.34,1.3,.5,1);transition-delay:calc(var(--i)*80ms + 120ms)}
+.c3Grid.in .c3W{opacity:1;transform:none}
+.c3{--rx:0deg;--ry:0deg;--tz:0px;--sa:135deg;--mx:50%;--my:50%;position:relative;height:100%;border-radius:14px;overflow:hidden;
+  transform:perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(var(--tz));transform-style:preserve-3d;
+  transition:transform .45s cubic-bezier(.2,.9,.3,1.15),box-shadow .5s ease;
+  box-shadow:0 10px 26px -16px rgba(20,17,10,.22),0 0 0 1px rgba(20,17,10,.09);color:var(--ink)}
+.c3.hov{--tz:30px;box-shadow:0 26px 48px -18px rgba(122,90,0,.45),0 0 0 1px rgba(224,168,0,.45)}
+/* resting: white with a soft yellow wash; on hover a yellow glow appears under the mouse and follows it */
+.c3Bg{position:absolute;inset:0;background:#ffffff;transition:transform .4s ease}
+.c3Bg:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--mx) var(--my),rgba(251,206,9,.62) 0%,rgba(251,206,9,.28) 28%,rgba(251,206,9,.08) 55%,transparent 75%);opacity:0;transition:opacity .4s ease}
+.c3.hov .c3Bg:after{opacity:1}
+.c3.hov .c3Bg{transform:scale(1.02)}
+.c3Sq{position:absolute;bottom:-16px;left:-16px;width:96px;height:96px;fill:none;stroke:rgba(224,168,0,.45);stroke-width:1;opacity:0;transition:transform .8s ease,opacity .4s}
+.c3.hov .c3Sq{transform:rotate(180deg);opacity:1}
+.c3Shine{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;opacity:0;transition:opacity .3s}
+.c3Shine:before{content:"";position:absolute;inset:-100%;background:linear-gradient(var(--sa),transparent 40%,rgba(255,236,160,.5) 50%,transparent 60%)}
+.c3.hov .c3Shine{opacity:1}
+.c3Body{position:relative;z-index:4;height:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;
+  padding:clamp(18px,1.6vw,24px);transform:translateZ(20px)}
+.c3Top{display:flex}
+.c3Ic{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s ease}
+.c3.hov .c3Ic{transform:translateY(-2px) rotate(5deg) scale(1.1)}
+.c3Txt{transition:transform .3s ease}
+.c3.hov .c3Txt{transform:translateY(-3px)}
+.c3Txt{container-type:inline-size}
+/* title size follows the card's text width so short titles (e.g. card 1) stay on one line at any desktop size */
+.c3 h3{font:600 clamp(15px,min(20px,6.3cqi),20px)/1.2 var(--serif);letter-spacing:-.012em;margin-bottom:9px;text-wrap:balance;color:var(--ink)}
+.c3 p{font-size:clamp(12.5px,4.3cqi,14.2px);line-height:1.55;color:#24201a;font-weight:500}
+@media (max-width:1100px){
+  #why{min-height:0;display:block}
+  .c3Grid{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;width:100%}
+  .c3{min-height:240px}
+}
+@media (max-width:640px){.c3Grid{grid-template-columns:1fr}.c3{min-height:0}}
+@media (prefers-reduced-motion:reduce){
+  .c3W{opacity:1;transform:none;transition:none}
+  .c3,.c3Sq,.c3Ic,.c3Txt,.c3Bg,.c3Bg:after{transition:none}
+  .c3.hov{--tz:0px}.c3.hov .c3Sq{transform:none}
+}
+/* ---- buttons after the showreel: arrow that tilts up-right and a glow that follows the mouse (like the cards) ---- */
+#after .pill{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;gap:10px;--bx:50%;--by:50%;
+  transition:background .3s ease,transform .3s ease,box-shadow .3s ease}
+#after .pill:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(circle at var(--bx) var(--by),rgba(251,206,9,.42) 0%,rgba(251,206,9,.14) 45%,transparent 75%)}
+#after .pill:hover:before,#after .pill:focus-visible:before{opacity:1}
+#after .pill:hover{background:var(--ink)}
+#after .pill .arr{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;
+  transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+#after .pill:hover .arr,#after .pill:focus-visible .arr{transform:translate(2px,-2px) rotate(-45deg)}
+/* the CTA under "Why build a project?": black panel, yellow line, big yellow button on the right */
+.ctaStrip.dark{--rowH:clamp(232px,calc((100svh - 362px)/2),330px)}
+#after .ctaStrip.dark .axIn{background:var(--ink);padding:28px clamp(24px,3vw,40px);
+  width:min(1180px,calc(100% - 2*clamp(16px,4vw,48px)),calc(3*1.34*var(--rowH) + 32px));justify-content:center;gap:16px 28px}
+@media (max-width:1100px){#after .ctaStrip.dark .axIn{width:min(1180px,calc(100% - 2*clamp(16px,4vw,48px)))}}
+#after .ctaStrip.dark p{color:var(--white);font-weight:300}
+#after .ctaStrip.dark .pill{background:var(--yellow);color:var(--ink);font-size:16.5px;font-weight:700;padding:19px 30px 19px 36px;gap:12px;
+  box-shadow:0 0 0 0 rgba(251,206,9,0)}
+#after .ctaStrip.dark .pill:hover{background:var(--yellow);box-shadow:0 10px 30px -8px rgba(251,206,9,.55);transform:translateY(-1px)}
+#after .ctaStrip.dark .pill:before{background:radial-gradient(circle at var(--bx) var(--by),rgba(255,255,255,.75) 0%,rgba(255,246,200,.35) 40%,transparent 75%)}
+#after .ctaStrip.dark .pill .arr{width:20px;height:20px}
+@media (prefers-reduced-motion:reduce){#after .pill,#after .pill .arr,#after .pill:before{transition:none}}
+/* ---- Myths & objections: a scroll-driven stacking deck (as in the reference image). The stage is held on screen while
+   each card slides up over the last, and the earlier cards shrink back into a pile. Cards keep the white "Why" style. ---- */
+#myths{padding:clamp(80px,14vh,150px) 0 0!important;position:relative}
+.dkStage{will-change:transform;position:relative;z-index:1}
+.dkIn{width:min(1000px,calc(100% - 2*clamp(16px,4vw,48px)));margin:0 auto;padding:0 0 clamp(20px,3vh,32px)}
+.dkHead{text-align:center}
+#myths .axH{text-align:center;margin:0 auto;max-width:none;font:600 clamp(23px,1.95vw,28px)/1.12 var(--serif);color:var(--yellow)}
+#myths .axH strong{display:block;font-weight:600;font-size:clamp(48px,4.45vw,64px);line-height:1.05;letter-spacing:-.028em;color:var(--ink);margin-top:4px}
+.dkDeck{position:relative;height:calc(var(--dkH,320px) + 48px);margin-top:clamp(26px,4vh,44px)}
+.dkCard{position:absolute;left:0;right:0;top:48px;height:var(--dkH,320px);transform-origin:50% 100%;z-index:var(--i)}
+/* the original myth-card look: cream panel, fine line, yellow tag; no hover effect */
+.mCard{height:100%;background:var(--cream);border:1px solid rgba(224,168,0,.28);border-radius:20px;padding:clamp(24px,3vw,38px);
+  box-shadow:0 -8px 26px -16px rgba(20,17,10,.18),0 22px 44px -26px rgba(20,17,10,.28)}
+.mCard .mk{display:inline-block;font:600 12.5px/1 var(--sans);letter-spacing:.02em;color:var(--ink);background:var(--yellow);border-radius:999px;padding:7px 13px;margin-bottom:18px}
+.mCard h3{font:italic 500 clamp(22px,2.3vw,31px)/1.2 var(--serif);letter-spacing:-.012em;color:var(--ink);margin-bottom:14px;text-wrap:balance}
+.mCard p{font-size:clamp(17px,1.32vw,19.5px);line-height:1.58;color:var(--inkM);max-width:64ch}
+.mCard p .ink{color:var(--ink)}
+.mCard p .note{display:block;margin-top:8px}
+#myths + .ctaStrip.dark{background:var(--white)}
+#after #myths + .ctaStrip.dark .axIn{width:min(1000px,calc(100% - 2*clamp(16px,4vw,48px)))}
+@media (max-width:640px){
+  .dkCard{top:36px}
+}
+@media (prefers-reduced-motion:reduce){
+  #myths{height:auto!important}
+  .dkStage{transform:none!important}
+  .dkDeck{height:auto!important}
+  .dkDeck{display:grid;gap:16px}
+  .dkCard{position:relative;top:0;height:auto;transform:none!important;filter:none!important;visibility:visible!important}
+}
+/* ---- footer: black band, logo yellow accents ---- */
+.siteFoot{background:var(--ink);color:rgba(255,255,255,.78);padding:clamp(56px,9vh,96px) 0 28px}
+.ftTop{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:40px 32px}
+.ftBrand img{height:40px;width:auto;display:block;border-radius:3px}
+.ftLine{margin:22px 0 26px;font:600 clamp(20px,1.6vw,24px)/1.3 var(--serif);color:var(--white)}
+.ftLine em{font-style:italic;font-weight:400;color:var(--yellow)}
+#after .siteFoot .pill{background:var(--yellow);color:var(--ink);font-size:15px;font-weight:700;padding:15px 24px 15px 28px}
+/* footer button: same hover as the other yellow buttons - stays yellow, white glow follows the mouse, lifts with a yellow halo */
+#after .siteFoot .pill:hover{background:var(--yellow);box-shadow:0 10px 30px -8px rgba(251,206,9,.55);transform:translateY(-1px)}
+#after .siteFoot .pill:before{background:radial-gradient(circle at var(--bx) var(--by),rgba(255,255,255,.75) 0%,rgba(255,246,200,.35) 40%,transparent 75%)}
+.ftCol .ftStrong{font-weight:700;color:var(--white)}
+.ftCol h4{font:600 13px/1 var(--sans);letter-spacing:.02em;color:var(--yellow);margin:8px 0 18px}
+.ftCol ul{list-style:none;display:grid;gap:11px}
+.ftCol li{font-size:14.5px;line-height:1.45;font-weight:500}
+.ftCol a{color:rgba(255,255,255,.82);text-decoration:none;transition:color .2s}
+.ftCol a:hover,.ftCol a:focus-visible{color:var(--yellow)}
+.siteFoot .fill{color:rgba(255,255,255,.6)}
+.ftBottom{margin-top:clamp(44px,7vh,72px);padding-top:22px;border-top:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;
+  font-size:12.5px;color:rgba(255,255,255,.5)}
+@media (max-width:1100px){.ftTop{grid-template-columns:1fr 1fr}.ftBrand{grid-column:1/-1}}
+@media (max-width:560px){.ftTop{grid-template-columns:1fr}}
+@media (max-width:1100px){
+  .args{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  .args,.myths,.quotes,.fitGrid{grid-template-columns:1fr}
+  .arg,.myth,.quote,.fitCol{padding:26px 22px}
+  .deliver thead{display:none}
+  .deliver tr{display:block;padding:18px 20px;border-top:1px solid var(--line)}
+  .deliver tbody tr:first-child{border-top:0}
+  .deliver td{display:block;width:auto!important;padding:0;border:0}
+  .deliver td:last-child{margin-top:8px}
+}
+/* legal document: the plan pops, every approval reads as a highlighted line */
+.paper img{object-fit:cover;object-position:50% 50%;height:44%!important;border-radius:3px;box-shadow:0 3px 10px rgba(0,0,0,.28);filter:saturate(1.1) contrast(1.05)}   /* the Lakeview render, top-down */
+.stamp{right:5%!important;bottom:5%!important;font-size:clamp(20px,3vw,28px)!important}   /* clear of the approvals list */
+.paper ul{line-height:1.5!important;display:grid;gap:5px}
+.paper li{font:600 12.5px var(--sans);color:#14110a;justify-self:start;padding:3px 8px 3px 6px;border-radius:3px;
+  background:linear-gradient(transparent 12%,rgba(251,206,9,.55) 12%,rgba(251,206,9,.55) 88%,transparent 88%)}
+/* development: no frame counter */
+#devHud .count{display:none!important}
+
+/* ================================================================ MOBILE PASS 1 (30 Nov): phones (and the showreel on portrait tablets); desktop untouched */
+@media (max-width:760px), (max-width:1100px) and (orientation:portrait){
+  #map{bottom:auto;height:100vh;height:100lvh}   /* (100vh first: older phones without lvh keep a full-height map) */                                  /* steady map size while the phone's address bar slides (no resize flash) */
+  /* hero: "Your Dream. Our Platform." + "Hello Acres" centred on the screen; headline two sizes bigger */
+  /* the block sits halfway between the top of the screen and the person's head (head = 100vh - .82 x the foreground height) */
+  #hero .ht{padding-bottom:calc(min(68vh,92vw) * .82)}
+  /* market: the list of places under the text is gone (names stay on the map) */
+  #places{display:none}
+  /* legal: the whole document on screen, with breathing room below the highlighted approvals */
+  #legalL{align-items:flex-start;padding-top:94px}
+  .desk{margin:0;aspect-ratio:auto;padding:10px 0}
+  .paper{height:auto;padding-bottom:62px}
+  .paper img{height:92px!important}
+  /* concepts: no figures under the text (the card then sits lower) */
+  #planFacts{display:none}
+  /* branding: smaller tiles, two rows above the words */
+  #brandL{justify-content:flex-start;padding-top:var(--bp,96px);gap:12px}
+  #brandL .tile{height:var(--th,150px)}
+  /* sustainability: small labels with a soft dark band behind the white text */
+  .write{font-size:12px;line-height:1.25;white-space:normal;width:max-content;max-width:114px;padding:3px 12px 3px 2px;background:linear-gradient(90deg,rgba(12,11,9,0),rgba(12,11,9,.62) 14%,rgba(12,11,9,.62) 86%,rgba(12,11,9,0))}
+  .write:before{width:6px;height:6px;margin:0 7px 0 4px;vertical-align:1px}
+  /* play / pause: up in the header row (between the logo and Enquire), clear of the section text at the bottom */
+  #playCtl{top:24px;bottom:auto;right:auto;left:50%;transform:translateX(-50%);padding:6px 12px 6px 10px}
+  #playCtl .prog{width:36px}
+}
+@media (max-width:360px){#playCtl .prog{display:none}}
+@media (max-width:760px){
+  #hero .ht h2{font-size:68px}
+  /* Why: kicker and headline two sizes smaller, "Build to be an owner." on one line, CTA line centred */
+  #why .whyK{font-size:16px}
+  #why .axH{font-size:29px}
+  #why .axH strong{font-size:min(34px,9.4vw);white-space:nowrap}
+  #why + .ctaStrip p{text-align:center;width:100%}
+  /* North of Bengaluru: both lines on top and bigger, the three cards below, one after another */
+  .nowGrid{grid-template-columns:1fr;gap:30px}
+  #now .axH{font-size:32px;line-height:1.12}
+  .honest{font-size:19px;padding-left:14px;max-width:none}
+  .points{grid-auto-rows:auto;gap:12px}
+  .points li{padding:18px 20px;border-radius:14px;font-size:14.5px}
+  .points b{font-size:19px;margin-bottom:6px}
+  /* founder: headline centred */
+  #founder .axH{text-align:center}
+  .letter{margin-left:auto;margin-right:auto}
+  .letter p,.letter .sign{text-align:center}
+}
+/* small and short phones (e.g. 320x568): the showreel text, the legal document and the big buttons still fit */
+@media (max-width:760px) and (max-height:700px){
+  #card .kick{margin-bottom:8px}
+  .card h2{font-size:25px!important;margin-bottom:8px}
+  .card p{font-size:13.5px;line-height:1.5}
+  .checks{margin-top:10px;padding-top:8px;gap:4px}
+  .checks li{font-size:11.5px}
+  .facts{margin-top:10px;padding-top:8px;gap:6px 14px}
+  .facts b{font-size:19px}
+  .tag{margin-top:10px}
+  #legalL{padding-top:66px}
+  .desk{width:min(400px,72vw)}
+  .paper{padding:14px 14px 40px}
+  .paper .t{font-size:18px}
+  .paper img{height:64px!important}
+  .paper li{font-size:11px}
+  .paper ul{gap:3px}
+}
+/* phones turned sideways and other short, wide screens: the desktop layout, scaled to fit the height */
+@media (min-width:761px) and (max-height:560px){
+  #card{zoom:.66}
+  .desk{zoom:.6}
+  #planTitle{zoom:.8}
+  .brandText{zoom:.8}
+  #brandL .tile{height:clamp(100px,30vh,170px)}
+  /* hero: the three lines at 62% so they still fit above the person's head */
+  #hero .ht > *{zoom:.62}
+  #hero .ht{padding-bottom:max(10vh, calc(1.64 * min(68vh,92vw) - 100vh + 30px + .62 * (14px + 1.3 * clamp(26px,2.4vw,34px) + .92 * clamp(64px,12.5vw,210px) + clamp(14px,2vh,22px) + 1.3 * clamp(20px,1.9vw,28px))))}
+}
+@media (max-width:400px){
+  #after .ctaStrip .pill,#after .founderCta .pill,#after .ctaStrip.dark .pill{font-size:14.5px!important;padding:15px 20px 15px 24px!important;white-space:normal;text-align:left;max-width:100%}
+}
+/* no blue tap/click highlight on buttons and links (keyboard focus rings stay) */
+a,button,summary{-webkit-tap-highlight-color:transparent}
+a:focus:not(:focus-visible),button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
+</style>
+</head>
+<body>
+<div id="grade"></div>
+<div id="map"><div id="mapCredit">Imagery © Esri, Maxar, Earthstar Geographics · Terrain: AWS Terrain Tiles · MapLibre</div></div>
+<div class="layer" id="shade" style="opacity:1"></div>
+<div class="layer" id="side"></div>
+
+<div class="layer" id="legalL">
+  <div class="desk"><div class="paper">
+    <h4>Layout plan · for approval</h4><div class="t">Lakeview Villas</div><div class="s">Bagepalli taluk · Chikkaballapur district</div>
+    <img src="data/devreel/a/000.webp" alt="Lakeview Villas master plan">
+    <ul id="docs"><li>Land records (RTC / Pahani)</li><li>Land conversion order</li><li>Layout plan approval</li><li>RERA registration</li><li>Lake-buffer &amp; environment NOCs</li><li>Power &amp; water approvals</li></ul>
+    <div class="stamp" id="stamp">APPROVED</div></div></div>
+</div>
+<div class="layer" id="devL"><canvas id="devCanvas"></canvas><div id="devCalls"></div>
+  <div id="devHud"><div class="count"><span id="devCount">001</span><small>/ 963</small></div>
+  <ul id="devStages"><li>Main gate</li><li>Streets &amp; homes</li><li>Clubhouse</li><li>Lakefront</li></ul></div>
+</div>
+<div class="layer" id="brandL">
+  <div class="brandText"><div class="kick">07 - Branding, marketing &amp; sales</div>
+    <h2>Launched like a <em>brand.</em></h2>
+    <p>Identity, hoardings, creator films and a sales lounge - so the community is known before the gates open.</p></div>
+  <div class="row" id="row1"></div><div class="row" id="row2"></div></div>
+<div id="scan"><div class="trail"></div><div class="line"></div><div class="tx" id="scanTx">SCANNING</div></div>
+<div id="planTitle"><div class="n">Concept <b id="ptNum">01</b> / 03</div><h3 id="ptName">Lakeview Villas</h3>
+  <div class="stats" id="ptStats"></div><div class="chips" id="ptChips"></div></div>
+<div class="layer" id="veil"></div>
+<div class="seq" id="seq-dive"><canvas></canvas><div class="pin show" id="diveGlow"><i></i></div></div>
+<div id="bgload"></div>
+
+<div id="loader">
+  <div class="lname" aria-label="Hello Acres"><span class="lH">H</span><span class="lx lx1">ello</span><em class="lx lx2"><span class="lA">A</span>cres</em></div>
+  <div class="lbar"><i id="lprog"></i></div>
+  <div class="ltxt" id="ltxt">Preparing the land</div></div>
+<script>
+/* Loader: "H" fades in, "ello" opens to "Hello", then "Acres" opens beside it; the bar shows real progress */
+(function(){
+  const L=document.getElementById('loader'), H=L.querySelector('.lH'), A=L.querySelector('.lA'), bar=document.getElementById('lprog');
+  // ---- real progress: fonts, hero pictures, map style, first map tiles ----
+  const W={fonts:.1,imgs:.2,map:.15,tiles:.25,feas:.3}, got={fonts:0,imgs:0,map:0,tiles:0,feas:0}; let shown=0;
+  window.__lpSet=(k,v)=>{ got[k]=Math.max(got[k],Math.min(1,v)); const p=Object.keys(W).reduce((a,k)=>a+W[k]*got[k],0);
+    if(p>shown){ shown=p; bar.style.width=(p*100).toFixed(1)+'%'; } };
+  window.__lpAll=()=>Object.keys(W).forEach(k=>__lpSet(k,1));
+  (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>__lpSet('fonts',1));
+  addEventListener('DOMContentLoaded',()=>{
+    const imgs=[...document.querySelectorAll('#hero img')]; if(!imgs.length){__lpSet('imgs',1);return;}
+    let n=0; const one=()=>__lpSet('imgs',++n/imgs.length);
+    imgs.forEach(i=>i.complete?one():(i.addEventListener('load',one,{once:true}),i.addEventListener('error',one,{once:true})));
+  });
+  // ---- the intro ----
+  let done; window.__introDone=new Promise(r=>done=r); setTimeout(()=>done(),5000);   // never hold the page for long
+  const finish=()=>{ L.classList.add('s1','s3','formed'); setTimeout(done,1300); };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ finish(); return; }
+  function start(){                         // "Hello" fades in at the centre, then "Acres" opens beside it
+    const lx2=L.querySelector('.lx2');
+    L.style.setProperty('--w2',(lx2.scrollWidth+6)+'px');
+    L.classList.add('s1');
+    setTimeout(()=>L.classList.add('s3'),1300);
+    setTimeout(finish,2500);
+  }
+  const go=()=>{ if(go.d) return; go.d=1; requestAnimationFrame(start); };
+  (document.fonts?document.fonts.ready:Promise.resolve()).then(go); setTimeout(go,900);
+})();
+</script>
+
+<div id="hero" aria-label="Hello Acres - Varlakonda land">
+  <div class="hv">
+    <div class="hl far" data-speed="70"><img src="data/hero/far.webp" alt="Drone view over farmland and the hill near the Varlakonda land"></div>
+    <div class="tint"></div>
+    <div class="hl ht" data-speed="40"><div class="kick"><span class="kSweep" data-t="Your Dream. Our Platform.">Your Dream. Our Platform.</span></div><h2>Hello <em data-t="Acres">Acres</em></h2><p class="hSub">Land development, end to end</p></div>
+    <div class="hl fg ai" data-speed="10">
+      <!-- person on the granite ridge: one AI image, cut out, widened and faded to black (tools/make_hero_fg_ai.py).
+           Old version: data/hero/fg.webp ridge + data/hero/person.png -->
+      <img class="rockman" src="data/hero/fg_ai.webp" alt="">
+    </div>
+    <div class="fade"></div>
+    <div class="hint">SCROLL</div>
+  </div>
+</div>
+
+<header><a class="logo" href="#" onclick="scrollTo(0,0);return false" aria-label="Hello Acres, back to top"><img src="data/brand/logo.png" alt="Hello Acres"></a><a class="pill" href="#" onclick="return false">Enquire</a></header>
+
+<div id="intro">
+  <div class="head"><div class="kick">Land development, end to end</div>
+  <h1>From open land to a <em>planned</em> community.</h1></div>
+  <div class="below"><button class="playBtn" id="playBtn" type="button" aria-label="Play the showreel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>Play the showreel</button></div>
+</div>
+<div class="scroll" id="endHint" style="opacity:0">SCROLL</div>
+<button id="playCtl" type="button" aria-label="Pause"><span class="ico"></span><span class="txt">Pause</span><span class="prog"><i id="playProg"></i></span></button>
+
+<div id="card"></div>
+<nav id="bar"></nav>
+
+<div id="heroSpace"></div>
+<main id="story"></main>
+
+<!-- ================================================================ after the showreel: the case for partnering
+     Copy as supplied; [bracketed] placeholders are kept exactly and marked with a dashed underline (.fill) -->
+<div id="afterSpace" aria-hidden="true"></div>
+<div id="after">
+  <section class="ax" id="why"><div class="axIn">
+    <p class="whyK">Why build a project? Why Us?</p>
+    <h2 class="axH">Buy to be a customer.<br><strong>Build to be an <em>owner</em>.</strong></h2>
+    <div class="c3Grid">
+      <div class="c3W" style="--i:0"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></div>
+          <div class="c3Txt"><h3>You keep the developer's upside</h3><p>In a typical plotted or farmland project, the developer keeps the margin between raw-land cost and final price. As the project owner, that margin is yours. Our fee is agreed upfront and tied to project milestones and sales, so we only do well when your project does.</p></div></div>
+      </article></div>
+      <div class="c3W" style="--i:1"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <div class="c3Txt"><h3>The land never leaves your name</h3><p>You buy the land directly and it's registered to you. We never collect, hold or pool your money for land. This structure is built for one owner (or a small family group), not a scheme for hundreds of investors.</p></div></div>
+      </article></div>
+      <div class="c3W" style="--i:2"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></div>
+          <div class="c3Txt"><h3>We handle the work that kills other projects</h3><p>Land acquisition and approvals take the longest and fail most often: missing records, family disputes, conversion files sitting in offices. We have a dedicated team for exactly this, so you don't spend two years chasing paperwork.</p></div></div>
+      </article></div>
+      <div class="c3W" style="--i:3"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <div class="c3Txt"><h3>You see everything</h3><p>Every stage is filmed, documented and reported: drone surveys, monthly site videos, budget-vs-actual sheets and a weekly sales dashboard. You don't have to visit the site to know what's happening, though you're always welcome to.</p></div></div>
+      </article></div>
+      <div class="c3W" style="--i:4"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+          <div class="c3Txt"><h3>One team, end to end</h3><p>Sourcing, feasibility, design, legal, construction, branding, sales and maintenance sit with one accountable team. You don't have to coordinate ten vendors who blame each other.</p></div></div>
+      </article></div>
+      <div class="c3W" style="--i:5"><article class="c3">
+        <span class="c3Bg" aria-hidden="true"></span>
+        <svg class="c3Sq" viewBox="0 0 100 100" aria-hidden="true"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="35" y="35" width="30" height="30" rx="4" stroke-width=".5"/></svg>
+        <span class="c3Shine" aria-hidden="true"></span>
+        <div class="c3Body"><div class="c3Top"><svg class="c3Ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></div>
+          <div class="c3Txt"><h3>Built to last, not just to sell</h3><p>We design a maintenance and revenue model before launch, so the project keeps its value after the last plot is sold and stands as proof for your next one.</p></div></div>
+      </article></div>
+    </div>
+  </div></section>
+  <aside class="ctaStrip dark"><div class="axIn"><p>See whether your capital and timeline fit a project</p><a class="pill" href="#" onclick="return false"><span>Check Project Fit in 30 Minutes</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div></aside>
+  <section class="ax" id="myths" style="--n:8"><div class="dkStage"><div class="dkIn">
+    <div class="dkHead">
+      <h2 class="axH">What smart investors usually worry about:<br><strong>The straight answers.</strong></h2>
+    </div>
+    <div class="dkDeck">
+        <div class="dkCard" style="--i:0"><article class="mCard"><span class="mk">Myth</span><h3>“You need a real estate background to develop land.”</h3><p>You need the right team, not a background. You make the decisions that matter; we handle the specialist work.</p></article></div>
+        <div class="dkCard" style="--i:1"><article class="mCard"><span class="mk">Myth</span><h3>“Farmland or nature projects are just an expensive hobby.”</h3><p>They are when they're run as a hobby. We plan them as projects: market study, cost model, approvals, sales plan and a maintenance revenue model.</p></article></div>
+        <div class="dkCard" style="--i:2"><article class="mCard"><span class="mk">Myth</span><h3>“Approvals in Karnataka take forever, so nothing ever gets built.”</h3><p>Approvals take time, and anyone who promises otherwise is guessing. What shortens the wait is starting legal work during land selection and keeping the files moving. That is a core part of our job.</p></article></div>
+        <div class="dkCard" style="--i:3"><article class="mCard"><span class="mk">Objection</span><h3>“Bengaluru real estate is full of land mafias and fake papers.”</h3><p>That's why legal due diligence comes before acquisition, not after. We check title history going back <span class="ink">30+</span> years, trace missing records, and walk away from any parcel that doesn't clear. You see the legal report before you pay for land.</p></article></div>
+        <div class="dkCard" style="--i:4"><article class="mCard"><span class="mk">Objection</span><h3>“What if the partner doesn't deliver, or changes the terms halfway?”</h3><p>The land stays in your name throughout. Budgets are released against approved milestones, and our fee is tied to delivery and sales. You can see progress every month on video and on paper.</p></article></div>
+        <div class="dkCard" style="--i:5"><article class="mCard"><span class="mk">Objection</span><h3>“Land is illiquid. How do I exit?”</h3><p>A plot you hold alone is hard to sell. A developed, approved project is sold plot by plot to many buyers. Your exit is built into the sales plan from day 1.</p></article></div>
+        <div class="dkCard" style="--i:6"><article class="mCard"><span class="mk">Objection</span><h3>“Why not just invest in Dubai, REITs or the stock market?”</h3><p>Those are good options for passive returns. This is for investors who want to own and shape a real place near Bengaluru that they can walk through and pass on.</p></article></div>
+        <div class="dkCard" style="--i:7"><article class="mCard"><span class="mk">Objection</span><h3>“I live abroad, or I run a business. I can't be on site.”</h3><p>You don't need to be. Most decisions happen on video calls, and every stage is filmed. Site visits are your choice, not a requirement.<br><span class="note">(Note: NRIs cannot buy agricultural land directly; we'll explain the compliant options on a call.)</span></p></article></div>
+    </div>
+  </div></div></section>
+  <aside class="ctaStrip dark"><div class="axIn"><p>Have more questions and concerns?</p><a class="pill" href="#" onclick="return false"><span>Speak with our Consultant</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div></aside>
+  <section class="ax" id="now"><div class="axIn nowGrid">
+    <div>
+      <h2 class="axH">North of Bengaluru, large clean parcels are <em>getting harder to find</em> every year.</h2>
+      <p class="honest">We don't predict prices. We can show you exactly what's available now and what it would take to build on it.</p>
+    </div>
+    <div class="nowCopy">
+      <ul class="points">
+        <li><span><b>Supply is shrinking.</b> Every month, more parcels are bought by developers and land bankers.</span></li>
+        <li><span><b>Approvals take time.</b> Starting early means your project is ready to launch sooner; starting later means you wait in the same queue.</span></li>
+        <li><span><b>The first projects set the standard.</b> Early, well-built projects in an area often become the benchmark others are measured against.</span></li>
+      </ul>
+    </div>
+  </div></section>
+  <aside class="ctaStrip"><div class="axIn"><p>See this month's shortlisted parcels</p><a class="pill" href="#" onclick="return false"><span>Get the Private Parcel Briefing</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div></aside>
+  <section class="ax" id="founder"><div class="axIn">
+    <div class="founderGrid">
+    <figure class="portrait"><img src="data/founder/shashank_original.jpg" alt="Shashank, founder of Hello Acres, holding a rolled site plan" loading="lazy"></figure>
+    <div>
+      <h2 class="axH">The person who'll walk the <em>journey</em> with you.</h2>
+      <div class="letter">
+        <p><span class="q">&ldquo;</span>I'm Shashank. For the past half a decade I've worked on the ground in North of Bengaluru, sourcing land, untangling titles and taking projects from raw acres to approved layouts.</p>
+        <p>I've seen what goes wrong: families who can't produce documents, partners who disappear after the advance, projects that look beautiful in brochures and never get built. Hello Acres exists to fix that for investors who have the capital and the vision but not the team on the ground.</p>
+        <p class="sign">I don't ask you to trust me. I ask you to trust the land and to watch every step we take on it.<span class="q">&rdquo;</span></p>
+      </div>
+      <ul class="cred">
+        <li><b>450+ acres</b>sourced and evaluated across North Bengaluru</li>
+        <li><b>120+ land titles</b>cleared through conversion and approvals</li>
+        <li><b><span class="fill">[Past project name]</span></b>Varlakonda, Chikkaballapur: visit the experience centre</li>
+        <li><b>Team of 62</b>covering legal, planning, construction and sales</li>
+      </ul>
+    </div>
+    </div>
+    <div class="founderCta"><span>Walk a site with the founder</span><a class="pill" href="#" onclick="return false"><span>Book a Site Walk</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div>
+  </div></section>
+  <section class="ax alt" id="fit"><div class="axIn">
+    <h2 class="axH">We take on a small number of project partners each year.<br><strong>Here's who we work best with.</strong></h2>
+    <div class="fitGrid">
+      <div class="fitCol no"><h3>This is not for you if:</h3><ul>
+        <li>You're looking for a ₹50 lakh–₹2 crore plot to buy and hold</li>
+        <li>You expect guaranteed or fixed returns</li>
+        <li>You need your money back within 12–18 months</li>
+        <li>You want to cut corners on approvals or documentation</li>
+        <li>You're an NRI wanting to buy agricultural land directly in your own name (we'll explain the legal alternatives)</li>
+      </ul></div>
+      <div class="fitCol yes"><h3>This is for you if:</h3><ul>
+        <li>You have ₹10–100 crore you're ready to commit to one land project over 3–5 years</li>
+        <li>You want to own and shape a project, not buy a plot in someone else's</li>
+        <li>You're comfortable with land being a long-term asset, not a quick flip</li>
+        <li>You want a professional team to run the work, with you keeping the final say</li>
+        <li>You value nature, design and building something that lasts</li>
+        <li>You already own land, or are willing to own land, near Bengaluru and want to develop it properly</li>
+      </ul></div>
+    </div>
+  </div></section>
+  <aside class="ctaStrip dark"><div class="axIn"><p>Sounds like you?</p><a class="pill" href="#" onclick="return false"><span>Book a Consultation</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div></aside>
+  <section class="ax" id="faq"><div class="axIn faqGrid">
+    <h2 class="axH">Common Questions</h2>
+    <div class="faqs">
+      <details><summary><span>Who owns the land?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>You do. The land is bought and registered directly in your name (or your family's or company's). Hello Acres never holds title or pools money from multiple investors.</p></div></details>
+      <details><summary><span>How much capital do I need?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>Most projects we take on need ₹10–100 crore across land, approvals and development, depending on location and size. We'll give you a budget range for your brief on the first call.</p></div></details>
+      <details><summary><span>How does Hello Acres get paid?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>Through a development management fee agreed in writing before work starts, tied to milestones and project sales. There are no hidden commissions on land or contractors.</p></div></details>
+      <details><summary><span>Do you promise returns?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>No. Nobody can honestly guarantee land returns. We give you a feasibility report with estimated costs and a realistic sales range, so you decide with real numbers.</p></div></details>
+      <details><summary><span>How long does a project take?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>It depends heavily on land documents and approvals. As a rough guide: land selection <span class="fill">[X months]</span>, approvals <span class="fill">[X–X months]</span>, development and sales <span class="fill">[X–X years]</span>. You'll get a project-specific timeline after feasibility.</p></div></details>
+      <details><summary><span>Where do you work?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>All across the North Bengaluru belt, including the entire Chikkaballapur district, Chintamani, Doddaballapur, Devanahalli and nearby areas.</p></div></details>
+      <details><summary><span>What kinds of projects can I build?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>Villa-plot communities, managed farm estates, wellness retreats, resort communities, or a mix, depending on the land, approvals and market demand.</p></div></details>
+      <details><summary><span>I already own land. Can you help?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>Yes. We start with a title and feasibility check to see what your land can legally and commercially become.</p></div></details>
+      <details><summary><span>Can NRIs invest?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>NRIs cannot buy agricultural land directly under Indian rules. There may be compliant routes, such as resident family members or converted land; we'll walk you through them, and you should confirm with your own legal advisor.</p></div></details>
+      <details><summary><span>How involved do I need to be?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>As much or as little as you like. You approve the key decisions based on our suggestions (land, concept, budget, pricing), and we run the rest and report monthly.</p></div></details>
+      <details><summary><span>What happens after all the plots are sold?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>We set up the owners' association and maintenance model, or continue managing the project under a separate agreement if you prefer.</p></div></details>
+      <details><summary><span>Can I visit a project before deciding?</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="faqBody"><p>Yes. <span class="fill">[Insert experience centre or past project details.]</span> Book a site walk and we'll take you there.</p></div></details>
+    </div>
+  </div></section>
+  <footer class="siteFoot"><div class="axIn">
+    <div class="ftTop">
+      <div class="ftBrand">
+        <img src="data/brand/logo.png" alt="Hello Acres">
+        <p class="ftLine">Land development,<br>end to end.<br><em>From open land<br>to a planned community.</em></p>
+        <a class="pill" href="#" onclick="return false"><span>Enquire about land</span><svg class="arr" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      </div>
+      <nav class="ftCol" aria-label="On this page"><h4>Explore</h4><ul>
+        <li><a href="#" data-go="why">Why build a project</a></li>
+        <li><a href="#" data-go="myths">The straight answers</a></li>
+        <li><a href="#" data-go="now">North of Bengaluru</a></li>
+        <li><a href="#" data-go="founder">The founder</a></li>
+        <li><a href="#" data-go="fit">Is this for you?</a></li>
+        <li><a href="#" data-go="faq">FAQs</a></li>
+      </ul></nav>
+      <div class="ftCol"><h4>What we do</h4><ul>
+        <li>Land sourcing</li><li>Feasibility checks</li><li>Concept design &amp; master planning</li>
+        <li>Legal &amp; approvals</li><li>Development</li><li>Branding, marketing &amp; sales</li>
+        <li>Sustainable revenue models</li>
+      </ul></div>
+      <div class="ftCol"><h4>Where we work</h4><ul>
+        <li><b class="ftStrong">North of Bengaluru</b></li>
+        <li>Chikkaballapur district</li><li>Doddaballapur</li><li>Devanahalli</li><li>Chintamani</li>
+        <li>Current site: Varlakonda, Chikkaballapur</li>
+      </ul></div>
+      <div class="ftCol"><h4>Contact</h4><ul>
+        <li><span class="fill">[Phone / WhatsApp]</span></li>
+        <li><span class="fill">[Email]</span></li>
+        <li><span class="fill">[Office address]</span></li>
+        <li><span class="fill">[Instagram · LinkedIn]</span></li>
+      </ul></div>
+    </div>
+    <div class="ftBottom"><span>© 2026 Hello Acres. All rights reserved.</span><span>Project visuals are concept renders and indicative only.</span></div>
+  </div></footer>
+</div>
+
+
+<script>
+// ------------------------------------------------------------------ phones
+// PHONE (decided once, at load): half-size film frames. heroBusy(): on phones, background loading (films, tile scout)
+// pauses while the visitor is scrolling through the opening hero, so that hand-over to the globe stays smooth.
+const PHONE = innerWidth <= 760;
+// the phone-style showreel: phones, and tablets held upright (same rule as the CSS media queries)
+const isMob = () => innerWidth <= 760 || (innerWidth <= 1100 && innerHeight >= innerWidth);
+let lastMoveT = 0;
+["scroll", "touchmove", "wheel"].forEach(ev => addEventListener(ev, () => { lastMoveT = performance.now(); }, {passive: true}));
+const heroBusy = () => PHONE && curY < innerHeight * 1.3 && performance.now() - lastMoveT < 800;
+const nap = ms => new Promise(r => setTimeout(r, ms));
+// ------------------------------------------------------------------ geography
+const LAT0 = 13.6458, LNG0 = 77.8010;
+const MLNG = 111320 * Math.cos(LAT0 * Math.PI / 180);
+const off = (dx, dy) => [LNG0 + dx / MLNG, LAT0 - dy / 111320];   // metres east / south of survey centre
+const SITE = { gate: off(-121, -504), ridge: off(-120, 0), lake: off(144, 372), club: off(-62, 275),
+  pond: off(-12, 14), stp: off(-286, 385), solar: off(-26, -513), grove: off(234, 24), park: off(150, -260) };
+// placeholder portfolio pins (NOT real properties)
+const PINS = [[77.80100,13.645815],[77.62,13.55],[77.95,13.42],[77.55,13.30],[78.05,13.70],[77.70,13.12],[77.48,13.62],
+  [77.88,13.88],[78.12,13.25],[77.35,13.45],[77.74,13.98],[78.25,13.52],[77.98,13.05],[77.42,13.15],[78.18,13.92]];
+const PLACES = [
+  {n:"Bagepalli town", c:[77.7920,13.7845]}, {n:"Lepakshi temple", c:[77.6094,13.8038]},
+  {n:"Chikkaballapur", c:[77.7315,13.4355]}, {n:"Nandi Hills", c:[77.6835,13.3702]},
+  {n:"Kempegowda Intl. Airport", c:[77.7066,13.1986]}, {n:"Bengaluru city centre", c:[77.5946,12.9716]},
+  {n:"Big Bay highway pitstop", c:[77.7870199,13.6050714]}, {n:"Isha Foundation (Sadhguru Sannidhi)", c:[77.7089802,13.4861346]}   // Google Maps pins
+];
+const PLANS = [
+  {n:"Lakeview Villas", t:"A classic gated villa-plot community: straight tree-lined streets, everything a short walk away.", plots:567, area:"29.2 ac", roads:"19.9 ac", green:"62%"},
+  {n:"Garden City Loop", t:"Curved streets ring a green rock park: every home is a few minutes' walk from nature.", plots:471, area:"28.3 ac", roads:"19.2 ac", green:"65%"},
+  {n:"Managed Farmland Estate", t:"Half-acre and one-acre farm plots, farmed and cared for by the estate team.", plots:68, area:"35.4 ac", roads:"9.4 ac", green:"67%"}
+];
+const hav = (a, b) => { const R=6371, r=Math.PI/180, dLa=(b[1]-a[1])*r, dLo=(b[0]-a[0])*r;
+  const h=Math.sin(dLa/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+const circle = (c, km, n=128) => { const pts=[]; for(let i=0;i<=n;i++){const a=i/n*2*Math.PI;
+  pts.push([c[0]+km*1000*Math.sin(a)/(111320*Math.cos(c[1]*Math.PI/180)), c[1]+km*1000*Math.cos(a)/111320]);} return pts; };
+
+// ------------------------------------------------------------------ cameras
+const D0 = 0.045, D1 = 0.40;      // the Earth Studio dive runs over this part of Feasibility (scroll progress)
+// Feasibility is 1100vh tall; its timings below are written on the original 620vh scale ("old" 0..1). The dive part
+// (old 0..0.43) keeps its exact length on screen; the part after it is stretched, so each camera swing and each layer
+// takes ~2.4x more scrolling.
+const FEAS_H = 1100, FEAS_K = FEAS_H / 620, FEAS_C = 0.43;
+const feasNew = o => o <= FEAS_C ? o / FEAS_K : FEAS_C / FEAS_K + (o - FEAS_C) * (1 - FEAS_C / FEAS_K) / (1 - FEAS_C);
+const feasOld = n => n <= FEAS_C / FEAS_K ? n * FEAS_K : FEAS_C + (n - FEAS_C / FEAS_K) * (1 - FEAS_C) / (1 - FEAS_C / FEAS_K);
+const stepP = (sid, p) => sid === "feas" ? feasNew(p) : p;   // a timing on the old scale -> real progress in the step
+const CAM = {
+  intro0: {c:[62.0,13.0], z:1.75, p:0, b:0, pad:0},     // the globe turns toward India while the intro is read
+  globe:  {c:[77.5,16.5], z:2.25, p:0, b:0, pad:0},
+  globe2: {c:[78.2,15.0], z:3.4, p:8, b:0, pad:0.3},
+  region: {c:[77.80104,13.6458], z:8.2, p:0, b:0, pad:0, pt:0, es:1},   // = esA: the pins zoom straight into the dive, no jump
+  // the two ends of the Earth Studio dive, matched by overlaying its frames on the map (es_calibrate.html, at
+  // 960x540): first frame = straight down from ~300 km, last frame = 50° tilt looking NNE at the survey centre
+  esA:    {c:[77.80104,13.6458], z:8.2, p:0, b:0, pad:0, pt:0, es:1},
+  // esB = the film's last frame (render frame 405: the dive stops high enough that the whole boundary is in view).
+  // Worked out from the Earth Studio camera export (it looks straight at the survey centre from frame 400 on: tilt
+  // 23.6°, heading 17.8°, 4.4 km away), plus the small offset the hand calibration of frame 450 showed
+  // (+0.12 zoom, +1.6° tilt, +0.4° heading)
+  esB:    {c:[77.80104,13.6458], z:14.81, p:25.2, b:18.2, pad:0, pt:0, es:1},
+  plot:   {c:[77.8008,13.6452], z:15.3, p:52, b:-18},
+  today:  {c:[77.8010,13.6455], z:15.6, p:58, b:8},
+  feas:   {c:[77.8012,13.6452], z:15.35, p:64, b:42},
+  market: {c:[77.72,13.42], z:8.9, p:28, b:0},
+  market2:{c:[77.73,13.43], z:9.15, p:34, b:7},          // slow drift while the routes draw
+  plans:  {c:[77.8010,13.6450], z:15.3, p:40, b:-6, pt:0},     // aimed a little south of the land so it sits mid-screen
+  plans2: {c:[77.8009,13.6451], z:15.4, p:44, b:10, pt:0},   // slow orbit through the concepts
+  // the showreel's first frame (FinalShowreel.mp4, 0 s): straight down on the survey rectangle, north up turned ~5°
+  // clockwise, the 1241 m rectangle ~1000 px tall in the 1920x1080 frame. Zoom follows the film's cover-fit scale.
+  devA:   {c:[77.8010,13.6458], p:0, b:-5, pad:0, pt:0, mb:0,
+           get z(){ const sc = Math.max(innerWidth / 1920, innerHeight / 1080), mpp = 1241 / (1000 * sc);
+                    return Math.log2(40075016.686 * Math.cos(13.6458 * Math.PI / 180) / (512 * mpp)); }},
+  // feasibility, one layer after another, always right of the text. fe1 = on the land while its boundary is traced;
+  // then the camera sways gently left and right (a small sideways drift and a few degrees of turn) so it keeps moving
+  // while each layer appears - the whole property stays in view
+  fe1:    {c:[77.80104,13.6458], z:14.72, p:34, b:14, pad:0, pt:0, es:1, px:0.36},
+  fe2:    {c:[77.80054,13.6458], z:14.68, p:37, b:21, pad:0, pt:0, es:1, px:0.36},
+  fe3:    {c:[77.80154,13.6458], z:14.66, p:39, b:7,  pad:0, pt:0, es:1, px:0.36},
+  fe4:    {c:[77.80064,13.6458], z:14.66, p:41, b:20, pad:0, pt:0, es:1, px:0.36},
+  fe5:    {c:[77.80144,13.6458], z:14.62, p:41, b:8,  pad:0, pt:0, es:1, px:0.36},
+  sust:   {c:[77.8010,13.6458], z:15.1, p:0, b:0, pad:0.2},
+  sust2:  {c:[77.8010,13.6458], z:15.3, p:0, b:-4, pad:0.2},
+};
+// phones only (isMob()): camera values that replace the desktop ones. The globe sits in the middle of the
+// screen, the property stays in the middle from the zoom-in on, Feasibility holds one still camera with the whole
+// property in view, and Concepts / Sustainability pull back so the land fits the screen.
+const FE_M = {c:[77.80114,13.64483], z:13.86, p:30, b:14, pad:0, pt:0, es:1, px:0, mb:0};
+const CAM_M = {
+  intro0:{mb:0}, globe:{mb:0},
+  globe2:{c:[77.80100,13.645815], mb:0}, region:{mb:0}, esA:{mb:0}, esB:{mb:0},
+  fe1:FE_M, fe2:FE_M, fe3:FE_M, fe4:FE_M, fe5:FE_M,
+  plans:{z:14.8, mb:0.25}, plans2:{z:14.86, mb:0.25},   // the land nearly fills the width, between the plan name and the words
+  sust:{z:13.92, mb:0.2}, sust2:{z:14.02, mb:0.2},
+};
+
+// ------------------------------------------------------------------ the 9 steps
+// cams: [from, to, start, end] segments within the step's own scroll progress
+PLACES.sort((a, b) => hav([LNG0,LAT0], a.c) - hav([LNG0,LAT0], b.c));   // shortest to longest
+const fmtKm = c => `≈ ${hav([LNG0,LAT0],c).toFixed(0)} km`;
+const STEPS = [
+  {id:"intro", bar:"Start", h:130, cams:[["intro0","globe",0,1]]},
+  {id:"sourcing", bar:"Sourcing", h:200, cams:[["globe","globe2",0,0.35],["globe2","region",0.35,1]], card:`
+    <div class="kick">01 - Sourcing</div><h2>Found before it's <em>listed.</em></h2>
+    <p>We scout the growth corridors north of Bengaluru for land with road access, water and room to grow. Each light marks the kind of parcel our team walks, checks and shortlists.</p>`},
+  {id:"feas", bar:"Feasibility", h:FEAS_H, cams:[["region","plot",0,0.32],["plot","today",0.36,0.55],["today","feas",0.58,0.9]], card:`
+    <div class="kick">02 - Feasibility check</div><h2>Read the land <em>before</em> drawing on it.</h2>
+    <p>A LiDAR survey and a 3 cm aerial photo show what the eye can't: where the ground is flat, where water flows, and what must stay green.</p>
+    <ul class="checks" id="checks"><li>Boundary traced · 164 acres in total</li><li>3 cm aerial survey</li><li>LiDAR slope map</li><li>2 m contours</li><li>Tracks, water &amp; 628 trees surveyed</li></ul>
+    <div class="facts"><div><b>106 ac</b>Gentle slope, under 6°</div><div><b>798–832 m</b>Ground height</div></div>`},
+  {id:"market", bar:"Market", h:400, cams:[["feas","market",0,0.21]], card:`
+    <div class="kick">03 - Market analysis</div><h2>Measured against <em>everything</em> around it.</h2>
+    <p>Towns, landmarks and the airport, mapped from the site - the distances buyers ask about first.</p>
+    <ul class="places" id="places">${PLACES.map(pl => `<li><span>${pl.n}</span><b>${fmtKm(pl.c)}</b></li>`).join("")}</ul>
+    <span class="tag">Straight-line, approximate - verify drive times</span>`},
+  {id:"plans", bar:"Concepts", h:440, cams:[["market","plans",0,0.16]], card:`
+    <div class="kick">04 - Concept design and master plan</div><h2>Three ways to shape <em>one</em> piece of land.</h2>
+    <div class="sub" id="planName">Three concept master plans</div>
+    <p id="planText">Each plan is tested against Karnataka layout rules, the slope, the lake buffer and real demand.</p>
+    <div class="facts" id="planFacts"><div><b>136 ac</b>Plannable area</div><div><b>3</b>Concepts</div></div>
+    <div class="planbar" id="planBar">${PLANS.map(()=>"<span></span>").join("")}</div>
+    <span class="tag">Concept layouts - illustrative, not approved</span>`},
+  {id:"legal", bar:"Legal", h:220, cams:[["plans","plans",0,1]], card:`
+    <div class="kick">05 - Legal</div><h2>Every document, <em>in order.</em></h2>
+    <p>Title, conversion, layout approval and RERA - checked and filed before a single plot is sold.</p>`},
+  {id:"dev", bar:"Development", h:900, cams:[["plans","plans",0,1]], card:`
+    <div class="kick">06 - Development</div><h2>Roads and amenities first. <em>Then</em> villas.</h2>
+    <p>Infrastructure goes in before the first wall: roads, drains, power and water - then streetlights, trees and the homes themselves.</p>
+    <span class="tag">Concept plan 1 - illustrative</span>`},
+  {id:"brand", bar:"Brand & sales", h:240, cams:[["plans","plans",0,1]]},   // no card: words sit on the brand layer
+  {id:"sust", bar:"Sustainability", h:240, cams:[["plans","sust",0,0.3]], card:`
+    <div class="kick">08 - Sustainability</div><h2>Built to reap <em>long-term.</em></h2>
+    <p>Rainwater kept on site, water treated and reused, solar lighting - and 62% of the land left green.</p>
+    <span class="tag">Example features from concept plan 1</span>`},
+];
+const story = document.getElementById("story"), bar = document.getElementById("bar"), cardEl = document.getElementById("card");
+STEPS.forEach((s, i) => {
+  const sec = document.createElement("section"); sec.id = "s-" + s.id; sec.style.height = s.h + "vh"; story.appendChild(sec); s.el = sec;
+  const a = document.createElement("a"); a.href = "#"; a.innerHTML = (i ? `<i>0${i}</i>` : "") + s.bar;
+  a.onclick = e => { e.preventDefault(); goStep(i); }; bar.appendChild(a); s.barEl = a;
+});
+function goStep(i){ const s = STEPS[i].el; window.scrollTo({top: s.offsetTop + (i ? innerHeight*0.02 : 0), behavior:"smooth"}); }
+
+// card: one fixed card; when the step changes, fade out, swap content, fade in
+let cardStep = null, cardTimer = null;
+function setCard(step){
+  if (step === cardStep) return; cardStep = step;
+  clearTimeout(cardTimer); cardEl.classList.remove("on");
+  cardTimer = setTimeout(() => { if (step.card) { cardEl.className = "card"; cardEl.innerHTML = step.card; requestAnimationFrame(() => cardEl.classList.add("on")); } else cardEl.innerHTML = ""; lastPlanK = -2; onScroll(); }, 280);
+}
+
+// ------------------------------------------------------------------ map
+// terrain: survey LiDAR (blended into AWS) for the tiles around the land, AWS everywhere else - always a tile,
+// so the ground never drops out. Local tiles exist for z12-15 within ~3 km (tools/prep_web.py).
+const T2 = (lng, lat, z) => { const n = 2 ** z; return [Math.floor((lng + 180) / 360 * n),
+  Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n)]; };
+const LOCAL_DEM = {}; for (let z = 12; z <= 15; z++) { const a = T2(77.7710, 13.6758, z), b = T2(77.8310, 13.6158, z); LOCAL_DEM[z] = [a[0], b[0], a[1], b[1]]; }
+maplibregl.addProtocol("dem", async (params, abort) => {
+  const [z, x, y] = params.url.slice(6).split("/").map(Number), r = LOCAL_DEM[z];
+  const local = r && x >= r[0] && x <= r[1] && y >= r[2] && y <= r[3];
+  const url = local ? `data/terrain/${z}/${x}/${y}.png` : `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+  const res = await fetch(url, {signal: abort.signal});
+  if (!res.ok) throw new Error(`terrain ${res.status} ${url}`);
+  return {data: await res.arrayBuffer()};
+});
+// site photo: the tiler skips fully empty squares; answer those with a blank tile instead of a 404
+const ORTHO_INDEX = fetch("data/ortho/index.json").then(r => r.json()).then(a => new Set(a));
+const BLANK = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg=="), c => c.charCodeAt(0)).buffer;
+maplibregl.addProtocol("ortho", async (params, abort) => {
+  const key = params.url.slice(8);
+  if (!(await ORTHO_INDEX).has(key)) return {data: BLANK.slice(0)};
+  const res = await fetch(`data/ortho/${key}.webp`, {signal: abort.signal});
+  return {data: await res.arrayBuffer()};
+});
+// ---- satellite imagery: the ONE place to change provider once a licence is in place ----
+// Draft: Esri World Imagery (public tile service; a commercial site needs an ArcGIS Location Platform account/key, or
+// another licensed provider). To switch, change these four values and the credit line in #mapCredit (HTML above), e.g.
+//   MapTiler:  tiles:"https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=YOUR_KEY", tileSize:512, maxzoom:20,
+//              credit:"© MapTiler © OpenStreetMap contributors"
+//   Esri with a key: tiles:"https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=YOUR_KEY"
+const IMAGERY = {
+  tiles: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  tileSize: 256, maxzoom: 18, credit: "Imagery © Esri, Maxar, Earthstar Geographics"
+};
+const map = new maplibregl.Map({
+  container: "map", interactive: false, attributionControl: false,   // no clickable "i"; the credit is plain text (#mapCredit)
+  maxTileCacheSize: 2400, maxTileCacheZoomLevels: 16, refreshExpiredTiles: false,  // keep what the loader fetched in memory
+  center: CAM.intro0.c, zoom: CAM.intro0.z, pitch: 0, maxPitch: 75,
+  style: {
+    version: 8, projection: {type: "globe"},
+    sky: {"sky-color":"#0c0b09","horizon-color":"#cdb48c","fog-color":"#c9b08a","sky-horizon-blend":0.6,"horizon-fog-blend":0.5,"fog-ground-blend":0.6,"atmosphere-blend":["interpolate",["linear"],["zoom"],0,1,8,0.6,12,0]},
+    sources: {
+      sat: {type:"raster", tiles:[IMAGERY.tiles], tileSize:IMAGERY.tileSize, maxzoom:IMAGERY.maxzoom, attribution:IMAGERY.credit},
+      dem: {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:256, maxzoom:15, encoding:"terrarium",
+            attribution:"Terrain: AWS Terrain Tiles"},
+      demhs: {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:256, maxzoom:15, encoding:"terrarium"},
+      // the site's own 3 cm drone photo (tools/ortho_tiles.ps1), sharper than any satellite layer
+      ortho: {type:"raster", tiles:["ortho://{z}/{x}/{y}"], tileSize:256, minzoom:14, maxzoom:21,
+              bounds:[77.7956, 13.6390, 77.8060, 13.6522]}
+    },
+    // earth-coloured base: if a tile is ever late, the ground shows dull soil for a moment, never a black hole
+    layers: [{id:"bg", type:"background", paint:{"background-color":"#4a3f30"}},
+             {id:"sat", type:"raster", source:"sat", paint:{"raster-saturation":-0.15,"raster-contrast":0.05,"raster-fade-duration":450}},
+             {id:"ortho", type:"raster", source:"ortho", paint:{"raster-saturation":-0.1,"raster-contrast":0.04,"raster-fade-duration":300}}]
+  }
+});
+
+let ready = false, initStarted = false, loading = true;
+const startInit = () => { if (!initStarted) { initStarted = true; init().catch(e => console.error("init failed:", e)); } };
+// an inline style can finish loading before listeners attach, so check both ways; never wait for all tiles
+map.once("styledata", startInit); map.once("load", startInit);
+setTimeout(() => { if (map.isStyleLoaded()) startInit(); }, 0);
+async function init() {
+  const S = "data/survey/";
+  const [boundary, contours, pc, tRoads, tPaths, tWater, tTrees] = await Promise.all(
+    [S+"survey_footprint.geojson", S+"contours_2m.geojson", S+"plan_corners.json", S+"topo_roads.geojson", S+"topo_paths.geojson",
+     S+"topo_water.geojson", S+"topo_trees.geojson"].map(u => fetch(u).then(r => r.json())));
+  const C = pc.corners;            // plan & slope images, refitted onto the surveyed boundary
+  map.addLayer({id:"hill", type:"hillshade", source:"demhs", paint:{"hillshade-exaggeration":0.0,"hillshade-shadow-color":"#1b140c"}});
+  const img = (id, url) => { map.addSource(id, {type:"image", url, coordinates:C});
+    map.addLayer({id, type:"raster", source:id, paint:{"raster-opacity":0, "raster-fade-duration":0}}); };
+  // spotlight: dims everything around the surveyed land while its photo is the subject
+  const ring = boundary.features[0].geometry.coordinates[0];
+  const box = [[LNG0-0.08,LAT0-0.08],[LNG0+0.08,LAT0-0.08],[LNG0+0.08,LAT0+0.08],[LNG0-0.08,LAT0+0.08],[LNG0-0.08,LAT0-0.08]];
+  map.addSource("mask", {type:"geojson", data:{type:"Feature", geometry:{type:"Polygon", coordinates:[box, ring]}}});
+  map.addLayer({id:"mask", type:"fill", source:"mask", paint:{"fill-color":"#0c0b09","fill-opacity":0,"fill-antialias":false}});
+  img("slope","data/slope.png");
+  // one overlay for all plans (MapLibre mixes textures of image sources with identical coordinates); swapped on scroll
+  img("plan", "data/plan1.png"); PLANS.forEach((p,i) => { const im = new Image(); im.src = `data/plan${i+1}.png`; });
+  window.__plan = 0; window.__planCorners = C;
+  map.addSource("contours", {type:"geojson", data:contours});
+  map.addLayer({id:"contours", type:"line", source:"contours", layout:{"line-join":"round"},
+    paint:{"line-color":"#f0d49a","line-width":["case",["==",["%",["get","elev"],10],0],1.6,0.9],"line-opacity":0}});
+  // what the surveyor drew on the ground: tracks, water edges, footpaths and every tree - they draw themselves in
+  const line = (id, data, paint) => { map.addSource(id, {type:"geojson", lineMetrics:true, data});
+    map.addLayer({id, type:"line", source:id, layout:{"line-join":"round","line-cap":"round"}, paint:{"line-opacity":0, ...paint}}); };
+  line("t-water", tWater, {"line-color":"#9fdcf0","line-width":2.2,"line-gradient":grad(0,"#9fdcf0")});
+  line("t-paths", tPaths, {"line-color":"#f2efe9","line-width":1.2,"line-gradient":grad(0,"#f2efe9")});
+  line("t-roads", tRoads, {"line-color":"#f2efe9","line-width":2.6,"line-gradient":grad(0,"#f2efe9")});
+  map.addSource("t-trees", {type:"geojson", data:tTrees});
+  map.addLayer({id:"t-trees", type:"circle", source:"t-trees", paint:{"circle-color":"#a9c97a","circle-opacity":0,"circle-stroke-opacity":0,
+    "circle-radius":["interpolate",["linear"],["zoom"],14,1.2,17,3.2],"circle-stroke-color":"#1d2412","circle-stroke-width":0.6,"circle-pitch-alignment":"map"}});
+  map.addSource("edge", {type:"geojson", lineMetrics:true, data:{type:"Feature", geometry:{type:"LineString", coordinates:ring}}});
+  map.addLayer({id:"edge-glow", type:"line", source:"edge", layout:{"line-join":"round","line-cap":"round"}, paint:{"line-width":12,"line-blur":8,"line-opacity":0,"line-gradient":grad(0,"rgba(251,206,9,0.9)")}});
+  map.addLayer({id:"edge", type:"line", source:"edge", layout:{"line-join":"round","line-cap":"round"}, paint:{"line-width":2.6,"line-opacity":0,"line-gradient":grad(0,"#fde68a")}});
+  map.addSource("rings", {type:"geojson", data:{type:"FeatureCollection", features:[10,25,50].map(km => ({type:"Feature", properties:{km}, geometry:{type:"LineString", coordinates:circle([LNG0,LAT0],km)}}))}});
+  map.addLayer({id:"rings", type:"line", source:"rings", paint:{"line-color":"#f2efe9","line-width":1.2,"line-dasharray":[3,3],"line-opacity":0}});
+  PLACES.forEach((pl,i) => {
+    map.addSource("route"+i, {type:"geojson", lineMetrics:true, data:{type:"Feature", geometry:{type:"LineString", coordinates:[[LNG0,LAT0],pl.c]}}});
+    map.addLayer({id:"route"+i, type:"line", source:"route"+i, layout:{"line-cap":"round"}, paint:{"line-width":2,"line-opacity":0,"line-gradient":grad(0,"#fbce09")}});
+  });
+  map.resize();
+  ready = true; onScroll(); window.__lpSet && __lpSet("map", 1);
+  preload();
+}
+
+// ------------------------------------------------------------------ loading
+// 1) Fast start: the loader only waits for the opening globe (a second or two), then the page is live.
+// 2) In the background, two things run ahead of the visitor:
+//    - a hidden, low-resolution "scout" map flies the same camera path the scroll will take and fetches every tile
+//      on the way (satellite, site photo, terrain) into the browser cache - the visible map then gets them instantly;
+//    - the film frames (Earth Studio + drone) load in viewing order, coarse first.
+//    The scout always works from wherever the visitor is now, forwards, so the next moments are ready first.
+// Nothing ever blocks scrolling; anything not ready yet simply falls back to the live map.
+const frame = () => new Promise(r => requestAnimationFrame(r));
+async function tilesIn(m, ms = 5000){
+  const t0 = performance.now(); m.triggerRepaint(); await frame(); await frame();
+  while (!m.areTilesLoaded() && performance.now() - t0 < ms) await frame();
+}
+// scroll stretches where a full-screen film or layer covers the map (the scout skips them)
+function covered(y){ const st = stepAt(y), p = st.sp;
+  return (st.id === "feas" && p > D0 + 0.01 && p < D1 - 0.02) ||
+         (st.id === "market" && p > 0.03 && p < 0.18) || ["legal", "dev", "brand"].includes(st.id); }
+function tileShare(t0){                     // share of the visible map tiles that have arrived
+  try { const st = map.style, sc = st && (st.sourceCaches || st.tileManagers); let all = 0, ok = 0;
+    if (sc) Object.values(sc).forEach(c => Object.values(c._tiles || {}).forEach(t => { all++; if (t.state === "loaded" || t.state === "errored") ok++; }));
+    if (all) return ok / all; } catch (e) {}
+  return 1 - Math.exp(-(performance.now() - t0) / 1400);
+}
+async function preload(){
+  history.scrollRestoration = "manual"; window.scrollTo(0, 0);
+  const feasDone = preFeas();                                                // feasibility views load alongside the opening view
+  {                                                                          // just the opening view (bar follows the tiles)
+    const t0 = performance.now(); map.triggerRepaint(); await frame(); await frame();
+    while (!map.areTilesLoaded() && performance.now() - t0 < 4000) { window.__lpSet && __lpSet("tiles", tileShare(t0)); await frame(); }
+  }
+  await feasDone;                                                            // ...and the loader waits for them (8 s at most)
+  window.__lpAll && __lpAll();
+  if (window.__introDone) await window.__introDone;                          // let "Hello Acres" finish forming
+  document.documentElement.classList.remove("loading"); window.scrollTo(0, 0); curY = scrollY; loading = false;
+  setTimeout(devLoad, 2500);   // the development film loads in the background once the page is up
+  $("loader").classList.add("done"); setTimeout(() => $("loader").remove(), 1000);
+  $("hero").classList.add("glow");   // "Acres" glows once, right as the site opens
+  setTimeout(() => $("hero").classList.add("glowDone"), 2400);
+  { const em = document.querySelector("#hero .ht h2 em");          // then the glow follows the mouse over "Acres"
+    const move = e => { if (e.pointerType !== "mouse" || !$("hero").classList.contains("glowDone")) return;
+      const r = em.getBoundingClientRect(), gx = (e.clientX - r.left) / r.width;
+      em.style.setProperty("--gp", ((1.25 - gx) / 1.5 * 100).toFixed(1) + "%"); em.classList.add("hov"); };
+    em.addEventListener("pointerenter", move); em.addEventListener("pointermove", move);
+    em.addEventListener("pointerleave", () => em.classList.remove("hov")); }
+  setTimeout(() => { loadFilms(); scout(); }, 300);
+}
+// While the loader shows: two hidden maps fly the feasibility camera stops (after the Google Earth film) side by side
+// and fetch their tiles into the browser cache, so that part of the showreel is sharp when the visitor gets there.
+// Starts together with the opening view, aims for at least half the stops, and stops at ~8 s whatever happens.
+function preFeas(){
+  const s = STEPS.find(x => x.id === "feas").el, H = s.offsetHeight;
+  const ps = [0.455, 0.60, 0.70, 0.79, 0.885, 0.52, 0.985, D1 - 0.02];     // the most important views first
+  const ys = ps.map(p => s.offsetTop + feasNew(p) * H), t0 = performance.now(), CAP = 8000, need = Math.ceil(ys.length / 2);
+  let next = 0, done = 0;
+  const st = map.getStyle(), keep = ["sat", "ortho", "dem"];
+  const worker = async () => {
+    const div = document.createElement("div");
+    div.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;opacity:0;pointer-events:none;z-index:-1";
+    document.body.appendChild(div);
+    const w = new maplibregl.Map({container: div, interactive: false, attributionControl: false, pixelRatio: 0.25, fadeDuration: 0,
+      maxTileCacheSize: 80, style: {version: 8, projection: {type: "globe"}, sources: Object.fromEntries(keep.map(k => [k, st.sources[k]])),
+        layers: [{id: "sat", type: "raster", source: "sat", paint: {"raster-fade-duration": 0}},
+                 {id: "ortho", type: "raster", source: "ortho", paint: {"raster-fade-duration": 0}}]}});
+    try {
+      await Promise.race([new Promise(r => w.once("load", r)), new Promise(r => setTimeout(r, 2500))]);
+      w.setTerrain({source: "dem", exaggeration: 1});
+      while (next < ys.length) {
+        const left = CAP - (performance.now() - t0);
+        if (left <= 300 || (done >= need && left < 2000)) break;
+        const y = ys[next++]; w.jumpTo(camOpts(y)); await tilesIn(w, Math.min(3500, left));
+        done++; window.__lpSet && __lpSet("feas", done / need);
+        window.__preFeas = {done, of: ys.length, ms: Math.round(performance.now() - t0)};
+      }
+    } catch (e) { console.warn("feasibility preload", e); }
+    setTimeout(() => { w.remove(); div.remove(); }, 300);
+  };
+  return Promise.race([Promise.all([worker(), worker()]), new Promise(r => setTimeout(r, CAP + 500))]);
+}
+let bgFilms = 0, bgScout = 0;
+function bgProgress(){ const p = 0.5 * bgFilms + 0.5 * bgScout; $("bgload").style.width = (100 * p).toFixed(1) + "%";
+  if (p >= 0.999) $("bgload").style.opacity = 0; }
+async function loadFilms(){
+  const jobs = [];      // story order; each film coarse-to-fine
+  ["dive"].forEach(k => seqOrder(SEQ[k].n).forEach(i => jobs.push([k, i])));
+  let next = 0, done = 0;
+  const worker = async () => { while (next < jobs.length) { while (heroBusy()) await nap(200); const [k, i] = jobs[next++]; await loadFrame(k, i);
+    done++; if (done % 8 === 0) { bgFilms = done / jobs.length; bgProgress(); lastRenderY = -1; } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  bgFilms = 1; bgProgress(); lastRenderY = -1;
+}
+async function scout(){
+  // stops along the camera path: ~one per zoom level on dives, plus each step start and each concept plan
+  const byId = Object.fromEntries(STEPS.map(s => [s.id, s])), lastEl = STEPS[STEPS.length - 1].el;
+  const total = lastEl.offsetTop + lastEl.offsetHeight - innerHeight;
+  const kx = KEYS.map(([sid, p]) => { const s = byId[sid], last = s === STEPS[STEPS.length-1];
+    return s.el.offsetTop + stepP(sid, p) * (s.el.offsetHeight - (last ? innerHeight : 0)); });
+  const ys = [];
+  for (let k = 0; k < KEYS.length - 1; k++) {
+    const dz = Math.abs(CAM[KEYS[k+1][2]].z - CAM[KEYS[k][2]].z), n = 1 + Math.ceil(dz * 1.3);
+    for (let j = 1; j <= n; j++) ys.push(kx[k] + (kx[k+1] - kx[k]) * j / n);
+  }
+  STEPS.forEach(s => ys.push(s.el.offsetTop + 2));
+  [0.2, 0.4, 0.6, 0.8, 0.99].forEach(p => ys.push(byId.plans.el.offsetTop + p * byId.plans.el.offsetHeight));
+  const stops = [...new Set(ys.map(y => Math.round(clamp(y, 0, total))))].filter(y => !covered(y)).sort((a, b) => a - b);
+  // the scout: same size as the screen (so it asks for exactly the same tiles), drawn at a tiny resolution, invisible
+  const div = document.createElement("div");
+  div.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;opacity:0;pointer-events:none;z-index:-1";
+  document.body.appendChild(div);
+  const st = map.getStyle(), keep = ["sat", "ortho", "dem"];
+  const w = new maplibregl.Map({container: div, interactive: false, attributionControl: false, pixelRatio: 0.25, fadeDuration: 0,
+    maxTileCacheSize: 60, style: {version: 8, projection: {type: "globe"},
+      sources: Object.fromEntries(keep.map(k => [k, st.sources[k]])),
+      layers: [{id: "sat", type: "raster", source: "sat", paint: {"raster-fade-duration": 0}},
+               {id: "ortho", type: "raster", source: "ortho", paint: {"raster-fade-duration": 0}}]}});
+  await new Promise(r => w.once("load", r));
+  const doneSet = new Set(); let terr = null;
+  while (doneSet.size < stops.length) {
+    while (heroBusy()) await nap(200);
+    const ahead = stops.filter(y => !doneSet.has(y));
+    const y = ahead.find(v => v >= curY - innerHeight) ?? ahead[0];          // nearest stop at or after the visitor
+    const s = stepAt(y), near = nearFor(s.id, s.sp);
+    if (near !== terr) { w.setTerrain(near ? {source: "dem", exaggeration: 1} : null); terr = near; }
+    w.jumpTo(camOpts(y)); await tilesIn(w, 6000);
+    doneSet.add(y); bgScout = doneSet.size / stops.length; bgProgress();
+    await new Promise(r => setTimeout(r, playing ? 60 : 15));                  // stay polite while the visitor watches
+    while (stepAt(curY).id === "dev" && (playing || Math.abs(scrollY - curY) > 1)) await new Promise(r => setTimeout(r, 300));   // never compete with the film
+  }
+  bgScout = 1; bgProgress(); setTimeout(() => { w.remove(); div.remove(); }, 500);
+}
+function grad(p, col){  // line-gradient revealing the first p (0..1) of a line
+  if (p <= 0.001) return ["interpolate",["linear"],["line-progress"],0,"rgba(0,0,0,0)",1,"rgba(0,0,0,0)"];
+  if (p >= 0.999) return ["interpolate",["linear"],["line-progress"],0,col,1,col];
+  return ["step",["line-progress"],col,p,"rgba(0,0,0,0)"];
+}
+
+// markers (root stays bare: MapLibre positions it and sets inline opacity)
+const mk = (lngLat, el, anchor="center") => { const root = document.createElement("div"); root.appendChild(el);
+  return new maplibregl.Marker({element:root, anchor}).setLngLat(lngLat).addTo(map); };
+const pinEls = PINS.map(p => { const e=document.createElement("div"); e.className="pin"; e.innerHTML="<i></i>"; mk(p, e); return e; });
+const beamWrap = document.createElement("div"); beamWrap.style.cssText = "display:flex;flex-direction:column;align-items:center";
+beamWrap.innerHTML = `<div class="plot001" id="plot001">PLOT<b>001</b></div><div class="beam" id="beam"></div>`; mk([LNG0,LAT0], beamWrap, "bottom");
+const beamEl = beamWrap.querySelector("#beam"), plot001 = beamWrap.querySelector("#plot001");
+const label = (ll, title, sub) => { const e=document.createElement("div"); e.className="lbl"; e.innerHTML=title+(sub?`<small>${sub}</small>`:""); mk(ll, e, "bottom").setOffset([0,-12]); return e; };   // lifted so its dot sits exactly on the point
+const feasLbls = [label(SITE.ridge,"Highest point","832 m · granite ridge"), label(SITE.lake,"Village lake","801.5 m full level"), label(SITE.gate,"Paved road","main access")];
+const placeLbls = PLACES.map(pl => label(pl.c, pl.n, fmtKm(pl.c)));
+const writeLbl = (ll, text, anchor="left") => { const e=document.createElement("div"); e.className="write"; e.textContent=text;
+  if (anchor === "right") e.style.direction = "rtl"; e._mk = mk(ll, e, anchor); return e; };
+const sustLbls = [writeLbl(SITE.solar,"Solar street lights & substation"), writeLbl(SITE.pond,"Rainwater harvesting pond","right"),
+  writeLbl(SITE.grove,"Mango & coconut grove"), writeLbl(SITE.park,"62% parks, groves & green buffers"),
+  writeLbl(SITE.stp,"STP - water treated & reused","right"), writeLbl(SITE.lake,"30 m lake buffer - no building"),
+  writeLbl(SITE.club,"Event venue for revenue","right")];
+// phones: the STP and event-venue labels sit close together; nudge them apart a little so they never overlap
+const sustNudge = () => { const m = isMob(); sustLbls[4]._mk.setOffset([0, m ? 12 : 0]); sustLbls[6]._mk.setOffset([0, m ? -10 : 0]); };
+sustNudge(); addEventListener("resize", sustNudge);
+
+// ------------------------------------------------------------------ development film (Twinmotion showreel)
+// From Footage/FinalShowreel.mp4: a = the aerial drop onto the plan (0-1.7 s, every frame), g = the gate shot to the
+// end (5.92 s on, all 24 fps). The lake shot between them is left out; a dip to black joins the two. Frame a/000 matches
+// CAM.devA on the live map, so the map (plan 1 on it) dissolves straight into the film.
+// From the Twinmotion export (Footage/Footage_twinmotion, tools/make_devreel2.py): a = Video1, the drop onto the plan;
+// g = Video2-Video7 joined (gate, streets, amphitheatre, viewpoint, clubhouse, pool, lake at sunset),
+// still stretches cut to 1 s. 1600x900 frames, 24 fps.
+const DEVREEL2 = {a:72, g:971};   // g ends on Video7 frame 214, the sunset view; video8 not used
+const DEV = {a:{n:DEVREEL2.a}, g:{n:DEVREEL2.g}};
+// The step is laid out in pixels so one mouse-wheel step (~100 px) moves the film 6 frames, whatever the screen size.
+const DEV_FPX = 6 / 100;                                   // frames per pixel of scroll
+const DEV_PX = {drop:900, xf:500, a:DEV.a.n / DEV_FPX, out:350, in:350, g:DEV.g.n / DEV_FPX, tail:100};   // short still end
+const DEV_T = (() => { const P = DEV_PX, T = Object.values(P).reduce((a, b) => a + b, 0); let acc = 0; const at = v => (acc += v) / T;
+  return {total:T, map:at(P.drop), xf:at(P.xf), a1:at(P.a), blk:at(P.out), g0:at(P.in), end:at(P.g)}; })();
+document.getElementById("s-dev").style.height = Math.round(DEV_T.total) + "px";   // replaces the step's vh height
+Object.values(DEV).forEach(d => { d.img = new Array(d.n).fill(null); d.ok = new Uint8Array(d.n); });
+const devCanvas = document.getElementById("devCanvas"), dctx = devCanvas.getContext("2d");
+// callouts on the film: each feature's position in every frame of the gate shot (data/devreel2/g), tracked frame by
+// frame from a hand-placed anchor on the middle of the amenity (amphitheatre: top of the stage), x and y as fractions of the frame; shown from a to b
+const DEV_CALLS = [{"t":"Roads","a":101,"b":123,"p":[[0.5756,0.6811],[0.5759,0.6822],[0.5762,0.6833],[0.5769,0.6856],[0.5775,0.6878],[0.5781,0.69],[0.5787,0.6922],[0.5794,0.6944],[0.58,0.6967],[0.5797,0.7002],[0.5789,0.7053],[0.5774,0.7122],[0.5752,0.7211],[0.5724,0.7322],[0.5696,0.7447],[0.5666,0.7582],[0.5632,0.7731],[0.5594,0.7893],[0.5551,0.8073],[0.5504,0.8273],[0.545,0.85],[0.5423,0.8611],[0.5396,0.8733]]},{"t":"Street lights","a":121,"b":141,"p":[[0.6781,0.5556],[0.6791,0.5567],[0.68,0.5578],[0.682,0.56],[0.6841,0.5622],[0.6864,0.5647],[0.6888,0.5673],[0.6914,0.5702],[0.6941,0.5733],[0.697,0.5767],[0.7001,0.5802],[0.7036,0.584],[0.7075,0.588],[0.7119,0.5922],[0.7169,0.5969],[0.7228,0.6018],[0.7296,0.6071],[0.7376,0.6129],[0.747,0.6193],[0.7517,0.6225],[0.7569,0.6259]]},{"t":"Amphitheatre","a":303,"b":345,"p":[[0.5488,0.6494],[0.5488,0.6506],[0.5488,0.6517],[0.5488,0.6539],[0.5488,0.6561],[0.5488,0.6583],[0.5488,0.6608],[0.5488,0.6634],[0.5488,0.6663],[0.5488,0.6694],[0.5488,0.6728],[0.5489,0.6761],[0.5491,0.6794],[0.5495,0.6828],[0.55,0.6861],[0.5506,0.6894],[0.5513,0.6928],[0.5519,0.6961],[0.5525,0.6994],[0.5531,0.703],[0.5538,0.7068],[0.5544,0.7108],[0.5551,0.715],[0.5559,0.7194],[0.5568,0.7239],[0.5578,0.7283],[0.5589,0.733],[0.56,0.7379],[0.5613,0.743],[0.5625,0.7483],[0.5638,0.7539],[0.565,0.7597],[0.5663,0.7657],[0.5675,0.7719],[0.5688,0.7783],[0.5701,0.7852],[0.5716,0.7923],[0.5733,0.7999],[0.575,0.8079],[0.577,0.8166],[0.5791,0.8257],[0.5802,0.8303],[0.5812,0.835]]},{"t":"Water tank","a":347,"b":389,"p":[[0.2669,0.55],[0.2659,0.55],[0.265,0.55],[0.2631,0.55],[0.2612,0.55],[0.2594,0.55],[0.2575,0.55],[0.2556,0.55],[0.2537,0.55],[0.2519,0.55],[0.25,0.55],[0.2481,0.55],[0.2462,0.55],[0.2444,0.55],[0.2425,0.55],[0.2405,0.55],[0.2384,0.55],[0.2361,0.55],[0.2338,0.55],[0.2312,0.55],[0.2288,0.55],[0.2262,0.55],[0.2238,0.55],[0.2212,0.55],[0.2188,0.55],[0.2162,0.55],[0.2138,0.55],[0.2111,0.55],[0.2084,0.55],[0.2055,0.55],[0.2025,0.55],[0.1994,0.55],[0.1962,0.55],[0.1931,0.55],[0.19,0.55],[0.1869,0.55],[0.1836,0.55],[0.1802,0.55],[0.1768,0.55],[0.1731,0.55],[0.1694,0.55],[0.1675,0.55],[0.1656,0.55]],"left":1},{"t":"Viewpoint","a":391,"b":445,"p":[[0.4846,0.58],[0.4852,0.58],[0.4858,0.58],[0.4869,0.58],[0.4881,0.58],[0.4894,0.58],[0.4906,0.58],[0.4919,0.5802],[0.4931,0.5807],[0.4944,0.5813],[0.4956,0.5822],[0.4969,0.5833],[0.4981,0.5844],[0.4994,0.5856],[0.5008,0.5867],[0.5022,0.5878],[0.5039,0.5889],[0.5056,0.59],[0.5075,0.5911],[0.5094,0.5922],[0.5112,0.5933],[0.5132,0.5944],[0.5154,0.5956],[0.5176,0.5967],[0.52,0.5978],[0.5226,0.5991],[0.5254,0.6007],[0.5282,0.6024],[0.5311,0.6044],[0.5341,0.6067],[0.5372,0.6089],[0.5399,0.6109],[0.542,0.6127],[0.5438,0.6142],[0.545,0.6156],[0.5456,0.6167],[0.5462,0.6178],[0.5469,0.6187],[0.5475,0.6193],[0.5481,0.6198],[0.5488,0.62],[0.5494,0.62],[0.55,0.62],[0.5506,0.62],[0.5512,0.62],[0.5519,0.62],[0.5525,0.62],[0.5531,0.62],[0.5538,0.62],[0.5561,0.62],[0.5605,0.6073],[0.5671,0.5942],[0.5765,0.5809],[0.5819,0.5711],[0.5877,0.5548]]}];   // from data/devreel2/calls.json (tools/track_dev_calls.py)
+const devCallEls = DEV_CALLS.map(c => { const e = document.createElement("div"); e.className = "dcall";
+  e.innerHTML = `<b></b><i></i><span>${c.t}</span>`; document.getElementById("devCalls").appendChild(e); return e; });
+function devCallsAt(k, f, on){
+  const w = devCanvas.clientWidth, h = devCanvas.clientHeight, sc = Math.max(w / 1280, h / 720), ox = (w - 1280 * sc) / 2, oy = (h - 720 * sc) / 2;
+  let leftVis = 0;                       // a callout over the text column dims the words for a moment
+  DEV_CALLS.forEach((c, n) => {
+    const e = devCallEls[n], a = c.a, b = c.b;
+    if (!on || k !== "g" || f < a - 8 || f > b + 8) { if (e.style.opacity !== "0") e.style.opacity = 0; e.classList.remove("on"); return; }
+    if (c.left) leftVis = Math.max(leftVis, clamp(Math.min((f - a + 8) / 8, (b + 8 - f) / 8)));
+    if (f < a || f > b) { if (e.style.opacity !== "0") e.style.opacity = 0; e.classList.remove("on"); return; }
+    const q = c.p[f - a], x = ox + q[0] * 1280 * sc, y = oy + q[1] * 720 * sc;   // fractions of the 16:9 frame
+    e.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+    e.style.opacity = Math.min(1, (f - a) / 4, (b - f) / 4).toFixed(2); e.classList.add("on");
+  });
+  return leftVis;
+}
+let devQ = null, devBusy = 0, devWant = null, devDrawn = "";
+function devLoad(){                       // coarse first, a few at a time, so it never crowds the rest of the page
+  if (heroBusy()) { if (!devLoad.t) devLoad.t = setTimeout(() => { devLoad.t = 0; devLoad(); }, 300); return; }
+  if (!devQ) devQ = [...seqOrder(DEV.a.n).map(i => ["a", i]), ...seqOrder(DEV.g.n).map(i => ["g", i])];
+  while (devBusy < 4 && devQ.length) {
+    const [k, i] = devQ.shift(), d = DEV[k]; if (d.img[i]) continue;
+    const im = new Image(); d.img[i] = im; devBusy++; im.decoding = "async";
+    const done = ok => { if (ok) d.ok[i] = 1; devBusy--; if (ok && devWant) { devDrawn = ""; devShow(...devWant); } devLoad(); };
+    im.onload = () => done(true); im.onerror = () => done(false);
+    im.src = `data/devreel2${PHONE ? "_m" : ""}/${k}/${String(i).padStart(4, "0")}.webp`;   // phones: 960x540 copies
+  }
+}
+// decode-ahead: frames just ahead of the playhead are unpacked in the background (createImageBitmap) so drawing a
+// frame never has to wait for its image to be decoded; frames left behind are released
+const devBmp = {a: new Map(), g: new Map()}; let devBmpBusy = 0;
+function devAhead(k, f){
+  if (!window.createImageBitmap) return;
+  const d = DEV[k], M = devBmp[k], AHEAD = 30, BEHIND = 6;
+  for (const [i, b] of M) if (i < f - BEHIND || i > f + AHEAD + 10) { if (b && b.close) b.close(); M.delete(i); }
+  for (let i = f; i <= Math.min(d.n - 1, f + AHEAD) && devBmpBusy < 3; i++) {
+    if (M.has(i) || !d.ok[i]) continue;
+    M.set(i, null); devBmpBusy++;
+    createImageBitmap(d.img[i]).then(b => { if (M.has(i)) M.set(i, b); else b.close(); }).catch(() => M.delete(i)).finally(() => devBmpBusy--);
+  }
+}
+function devShow(k, f, dark){
+  devWant = [k, f, dark];
+  const d = DEV[k]; let j = -1;
+  for (let r = 0; r < d.n && j < 0; r++) { if (f - r >= 0 && d.ok[f - r]) j = f - r; else if (f + r < d.n && d.ok[f + r]) j = f + r; }
+  const key = k + j + "|" + dark.toFixed(3); if (key === devDrawn) return; devDrawn = key;
+  const w = devCanvas.clientWidth, h = devCanvas.clientHeight, dpr = Math.min(devicePixelRatio, 2);
+  if (!w) return;
+  if (devCanvas.width !== Math.round(w*dpr)) { devCanvas.width = Math.round(w*dpr); devCanvas.height = Math.round(h*dpr); }
+  dctx.fillStyle = "#000"; dctx.fillRect(0, 0, devCanvas.width, devCanvas.height);
+  devAhead(k, Math.max(j, 0));
+  if (j >= 0) { const im = devBmp[k].get(j) || d.img[j], sc = Math.max(devCanvas.width / im.width, devCanvas.height / im.height);
+    dctx.drawImage(im, (devCanvas.width - im.width*sc)/2, (devCanvas.height - im.height*sc)/2, im.width*sc, im.height*sc); }
+  if (dark > 0) { dctx.globalAlpha = dark; dctx.fillRect(0, 0, devCanvas.width, devCanvas.height); dctx.globalAlpha = 1; }
+}
+
+// ------------------------------------------------------------------ the dive film (Google Earth Studio)
+// One continuous dive, 1600x900 frames of the Earth Studio render (frames 200-450, every 2nd), drawn on a canvas.
+// Its first frame matches the live map's region view and its last frame matches the live camera "esB", so it
+// dissolves in from the map and back into the map without a jump.
+// Frames load in the background, coarse first; until any are in, the live map does the dive itself.
+const SEQ = {
+  dive: {n:206, w:1600, h:900, logo:[1405, 815, 1565, 844], dir:"dive2"},   // every render frame 200-405 (30 fps)   // Google Earth logo box in the frame - always kept on screen
+};
+Object.entries(SEQ).forEach(([k, s]) => {
+  s.el = document.getElementById("seq-" + k); s.cv = s.el.querySelector("canvas"); s.cx = s.cv.getContext("2d");
+  s.img = new Array(s.n).fill(null); s.ok = new Uint8Array(s.n); s.loaded = 0; s.shown = -1; s.op = -1;
+});
+// where the property is in each dive frame (x, y in the 1600x900 frame)
+const DIVE_TRACK = [[799.6,449.1],[799.5,449.1],[799.5,449.0],[799.5,449.0],[799.4,449.0],[799.4,448.9],[799.4,448.9],[799.4,448.9],[799.4,448.9],[799.4,448.9],[799.4,448.9],[799.4,448.8],[799.4,448.8],[799.4,448.7],[799.4,448.7],[799.4,448.7],[799.4,448.7],[799.5,448.6],[799.5,448.6],[799.5,448.6],[799.5,448.6],[799.5,448.6],[799.5,448.5],[799.4,448.4],[799.4,448.4],[799.4,448.4],[799.4,448.4],[799.5,448.4],[799.5,448.4],[799.5,448.4],[799.5,448.3],[799.5,448.3],[799.5,448.3],[799.5,448.3],[799.5,448.2],[799.5,448.2],[799.5,448.2],[799.5,448.2],[799.6,448.2],[799.6,448.2],[799.6,448.2],[799.6,448.2],[799.6,448.1],[799.6,448.1],[799.6,448.1],[799.6,448.1],[799.7,448.0],[799.7,448.0],[799.7,448.0],[799.7,447.9],[799.7,447.9],[799.7,447.9],[799.7,447.8],[799.6,447.7],[799.6,447.7],[799.6,447.7],[799.6,447.7],[799.5,447.6],[799.5,447.6],[799.5,447.5],[799.5,447.5],[799.5,447.4],[799.5,447.4],[799.5,447.3],[799.5,447.3],[799.5,447.2],[799.5,447.2],[799.5,447.2],[799.5,447.1],[799.5,447.1],[799.5,447.1],[799.5,447.0],[799.4,447.0],[799.4,447.0],[799.4,446.9],[799.4,446.8],[799.4,446.8],[799.4,446.8],[799.4,446.7],[799.4,446.7],[799.4,446.7],[799.3,446.6],[799.3,446.6],[799.3,446.6],[799.3,446.5],[799.2,446.4],[799.2,446.4],[799.2,446.3],[799.2,446.2],[799.2,446.1],[799.2,446.0],[799.3,446.0],[799.3,445.9],[799.3,445.8],[799.2,445.7],[799.2,445.7],[799.2,445.7],[799.2,445.6],[799.2,445.6],[799.2,445.6],[799.2,445.5],[799.2,445.4],[799.2,445.3],[799.2,445.3],[799.2,445.2],[799.1,445.1],[799.1,445.1],[799.1,445.0],[799.1,445.0],[799.2,445.0],[799.2,444.9],[799.2,444.8],[799.2,444.8],[799.2,444.8],[799.2,444.7],[799.2,444.7],[799.3,444.7],[799.3,444.7],[799.3,444.6],[799.3,444.6],[799.3,444.6],[799.3,444.6],[799.3,444.5],[799.3,444.5],[799.3,444.4],[799.2,444.4],[799.2,444.4],[799.2,444.4],[799.2,444.3],[799.2,444.3],[799.2,444.3],[799.3,444.1],[799.4,443.9],[799.6,443.4],[799.8,442.8],[800.1,441.9],[800.5,440.9],[800.9,439.6],[801.4,438.1],[801.9,436.5],[802.5,434.6],[803.2,432.6],[804.0,430.4],[804.8,428.1],[805.6,425.5],[806.5,422.9],[807.4,420.2],[808.4,417.4],[809.4,414.5],[810.4,411.5],[811.4,408.4],[812.4,405.3],[813.5,402.1],[814.5,398.9],[815.6,395.7],[816.7,392.6],[817.7,389.5],[818.7,386.4],[819.7,383.4],[820.8,380.5],[821.8,377.7],[822.7,374.9],[823.5,372.4],[824.3,369.9],[825.1,367.7],[825.8,365.6],[826.5,363.6],[827.1,361.9],[827.6,360.4],[828.0,359.2],[828.3,358.2],[828.6,357.5],[828.8,357.1],[828.9,356.9],[828.8,357.1],[828.7,357.6],[828.5,358.4],[828.2,359.6],[827.7,361.2],[827.2,363.2],[826.4,365.5],[825.6,368.2],[824.7,371.2],[823.7,374.6],[822.5,378.3],[821.3,382.4],[819.9,386.9],[818.4,391.6],[816.8,396.7],[815.2,402.0],[813.5,407.5],[811.7,413.1],[809.9,418.7],[808.2,424.3],[806.5,429.8],[804.8,435.0],[803.4,439.8],[802.1,444.0],[801.1,447.3],[800.4,449.4],[800.1,450.3],[800.0,450.6],[800.0,450.5],[800.0,450.3],[800.0,450.2],[800.0,450.0]];   // tracked by matching each frame to the next (last frame: survey centre at the centre, from the camera export)
+function seqOrder(n){ const o = [], seen = new Uint8Array(n);
+  for (const st of [8, 4, 2, 1]) for (let i = 0; i < n; i += st) if (!seen[i]) { seen[i] = 1; o.push(i); }
+  if (!seen[n-1]) o.push(n-1); return o; }
+function loadFrame(k, i){ const s = SEQ[k]; if (s.img[i]) return Promise.resolve();
+  return new Promise(res => { const im = new Image(); s.img[i] = im; im.decoding = "async";
+    // phones: half-size frames, and no forced decode up front (206 unpacked 1600x900 frames is ~1.2 GB of memory)
+    im.onload = () => { (im.decode && !PHONE ? im.decode() : Promise.resolve()).catch(() => {}).then(() => { s.ok[i] = 1; s.loaded++; s.shown = -2; res(); }); };
+    im.onerror = res; im.src = `data/seq/${s.dir || k}${PHONE ? "_m" : ""}/${String(i).padStart(3, "0")}.webp`; }); }
+// where the film sits on screen (CSS px): cover-fit, then nudged so the Google Earth logo is fully visible and
+// clear of the step bar. ox/oy = offset from a centred fit; the map camera copies it so both line up exactly.
+function diveFit(fi){
+  const s = SEQ.dive, W = innerWidth, H = innerHeight;
+  if (isMob()) {
+    // phones: the film is drawn a little larger and moved every frame so the property stays in the middle of the
+    // screen (the Google Earth logo is redrawn in the corner instead, see seqDraw). Last frame: property at the centre.
+    const sc = Math.max(W / s.w, H / s.h) * 1.25, q = DIVE_TRACK[fi ?? s.n - 1] || [800, 450];
+    const cx = (W - s.w * sc) / 2, cy = (H - s.h * sc) / 2;
+    const dx = clamp(W / 2 - q[0] * sc, W - s.w * sc, 0), dy = clamp(H / 2 - q[1] * sc, H - s.h * sc, 0);
+    return {sc, dx, dy, ox: dx - cx, oy: dy - cy, mob: true};
+  }
+  const sc = Math.max(W / s.w, H / s.h);
+  let dx = (W - s.w * sc) / 2, dy = (H - s.h * sc) / 2; const cx = dx, cy = dy;
+  const m = 14, bottomGap = isMob() ? 70 : 14;
+  if (dx + s.logo[2] * sc > W - m) dx = W - m - s.logo[2] * sc;
+  if (dy + s.logo[3] * sc > H - bottomGap) dy = H - bottomGap - s.logo[3] * sc;
+  return {sc, dx, dy, ox: dx - cx, oy: dy - cy};
+}
+function seqDraw(k, f, op){
+  const s = SEQ[k];
+  if (op <= 0.001 || !s.loaded) { if (s.op !== 0) { s.el.style.opacity = 0; s.op = 0; } return; }
+  const x = clamp(f) * (s.n - 1), i0 = Math.round(x), i1 = i0;
+  const near = i => { let d = 0; while (d <= s.n) { if (i - d >= 0 && s.ok[i - d]) return i - d; if (i + d < s.n && s.ok[i + d]) return i + d; d++; } return -1; };
+  const a = near(i0), b = near(i1); if (a < 0) return;
+  const t = 0;          // no blending: neighbouring frames differ in scale mid-dive and would smear
+  const dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (s.cv.width !== W || s.cv.height !== H) { s.cv.width = W; s.cv.height = H; s.shown = ""; }
+  const key = a + "|" + b + "|" + t;
+  if (key !== s.shown) {
+    const F = diveFit(a), sc = F.sc * dpr, dx = F.dx * dpr, dy = F.dy * dpr;
+    s.cx.fillStyle = "#0c0b09"; if (dx > 0 || dy > 0) s.cx.fillRect(0, 0, W, H);
+    s.cx.globalAlpha = 1; s.cx.drawImage(s.img[a], dx, dy, s.w * sc, s.h * sc);
+    if (F.mob) {                       // phones: the film's own Google Earth logo is off screen, so copy it into the corner
+      const L = s.logo, lw = (L[2] - L[0]) * sc, lh = (L[3] - L[1]) * sc, lx = W - 14 * dpr - lw, ly = H - 70 * dpr - lh;
+      const r = s.img[a].naturalWidth / s.w;           // the phone frames are half size
+      s.cx.drawImage(s.img[a], L[0] * r, L[1] * r, (L[2] - L[0]) * r, (L[3] - L[1]) * r, lx, ly, lw, lh);
+    }
+    if (t > 0) { s.cx.globalAlpha = t; s.cx.drawImage(s.img[b], dx, dy, s.w * sc, s.h * sc); s.cx.globalAlpha = 1; }
+    s.shown = key;
+  }
+  const o = Math.round(op * 100) / 100; if (o !== s.op) { s.el.style.opacity = o; s.op = o; }
+}
+
+// brand rows: the images supplied for the branding section ("Image assets for branding section", resized into
+// data/brand/photos); each tile takes its photo's own shape so nothing important is cropped
+const tiles = [["Logo exploration","logo",1408/768],["Creator film","creator",1408/768],["Hoarding","hoarding",1408/768],["Brochure","brochure",1408/768],
+  ["Site-visit reel","sitevisit",768/1376],["Instagram series","instagram",1],["Sales lounge","lounge",1408/768],["Launch event","launch",1408/768],
+  ["Print ad","printad",1408/768],["Drone teaser","drone",1376/768]];
+// phones: the two tile rows sit centred between the header and the branding words, and shrink on short screens
+function brandFit(){
+  const L = document.getElementById("brandL"), t = L.querySelector(".brandText");
+  if (!isMob()) { L.style.removeProperty("--bp"); L.style.removeProperty("--th"); return; }
+  const HEAD = 74, GAP = 12, textTop = t.offsetTop, room = textTop - HEAD - 20;
+  const th = Math.max(56, Math.min(150, Math.floor((room - GAP) / 2)));
+  L.style.setProperty("--th", th + "px");
+  L.style.setProperty("--bp", Math.round(HEAD + Math.max(0, (textTop - HEAD) - (2 * th + GAP)) / 2) + "px");
+}
+addEventListener("resize", brandFit); (document.fonts ? document.fonts.ready : Promise.resolve()).then(brandFit); brandFit();
+["row1","row2"].forEach((r,k) => { const list = k ? [...tiles.slice(5), ...tiles.slice(0, 5)] : tiles;   // second row starts halfway, so neighbours differ
+  document.getElementById(r).innerHTML = [...list,...list].map(([t,f,ar]) =>
+  `<div class="tile" style="--ar:${ar.toFixed(4)};background-image:url(data/brand/photos/${f}.webp)"><span>${t}</span></div>`).join(""); });
+
+// ------------------------------------------------------------------ scroll engine
+const clamp = (v,a=0,b=1) => Math.min(b, Math.max(a, v));
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const seg = (p,a,b) => clamp((p-a)/(b-a));
+const lerp = (a,b,t) => a+(b-a)*t;
+const bump = t => Math.sin(Math.PI * clamp(t));
+function setCam(A, B, t){
+  const e = 1 - Math.pow(1 - t, 3);     // position settles early, zoom eases in-out
+  const z = lerp(A.z, B.z, ease(t));
+  const pa = A.pad ?? 0.32, pb = B.pad ?? 0.32, mobile = isMob();
+  const ta = A.pt ?? 0, tb = B.pt ?? 0;   // extra top padding (fraction of height) pushes the subject down
+  const padding = mobile ? {left:0, top:innerHeight*lerp(ta,tb,e)*0.6, right:0, bottom:innerHeight*0.3}
+                         : {left:innerWidth*lerp(pa,pb,e), top:innerHeight*lerp(ta,tb,e), right:0, bottom:0};
+  map.jumpTo({center:[lerp(A.c[0],B.c[0],e), lerp(A.c[1],B.c[1],e)], zoom:z, pitch:lerp(A.p,B.p,e), bearing:lerp(A.b,B.b,e), padding});
+}
+function camFor(step, p){
+  const segs = step.cams; let s = segs[0];
+  for (const x of segs) { if (p >= x[2]) s = x; }
+  setCam(CAM[s[0]], CAM[s[1]], seg(p, s[2], s[3]));
+}
+const op = (id, v) => setPaint(id, ["plan","photo","slope"].includes(id) ? "raster-opacity" : "line-opacity", v);
+const $ = id => document.getElementById(id);
+let lastPlanK = -2, titleK = -1, titleTimer = null;
+$("ptChips").innerHTML = PLANS.map(p => `<span>${p.n.split(" ")[0]}</span>`).join("");
+// smoothed scroll: the real scroll position is the target; a virtual position glides toward it every
+// display frame, so each wheel notch becomes many small camera moves instead of one jump
+let curY = scrollY, lastRenderY = -1, lastT = performance.now();
+// ---- autoplay ("play the showreel"): glides (eased) from one key moment to the next, holds 1–2 s on each,
+// then moves on. HOLDS = [step id, progress within the step, seconds to hold]. Progress values match onScroll().
+// every pause is 1 s (legal keeps 2.5 s). [step, progress, pause s, travel s (optional), linear (optional)]
+const DEV_FILM_S = (DEV.a.n + (DEV_PX.out + DEV_PX.in) * DEV_FPX + DEV.g.n) / 24;   // the development film at exactly 24 fps
+const HOLDS = [
+  ["sourcing", 0.97, 1],                                           // all pins lit over the region
+  ["feas", D1 + 0.03, 1, 8],                                       // the Earth Studio dive, near its own 30 fps (206 frames)
+  ["feas", 0.52, 1], ["feas", 0.60, 1], ["feas", 0.70, 1], ["feas", 0.79, 1], ["feas", 0.985, 1],   // boundary · photo · LiDAR · contours · tracks
+  ["market", 0.88, 1],                                             // rings + all distances
+  ...PLANS.map((_, k) => ["plans", 0.18 + 0.82 * (k + 0.45) / PLANS.length, 1]),               // each concept plan
+  ["legal", 0.82, 2.5],                                            // documents + APPROVED stamp (kept as it was)
+  ["dev", DEV_T.xf, 1],                                            // the map has become the film
+  ["dev", DEV_T.end, 1, DEV_FILM_S, true],                         // the film at 24 fps, even speed, then 1 s on its last frame
+  ["brand", 0.6, 1],
+  ["sust", 1, 1],                                                  // all labels written - the end
+];
+const easeIO = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;   // slow out, cruise, slow in
+let playing = false, playY = 0, mv = null, lastTick = 0, nextTick = 0;   // mv = current move {from, to, t, dur, hold}
+const playCtl = $("playCtl"), endY = () => { const m = $("story"); return m.offsetTop + m.offsetHeight - innerHeight; };   // the showreel ends where the sections below begin
+function setPlayUI(){
+  playCtl.classList.toggle("paused", !playing);
+  playCtl.querySelector(".txt").textContent = playing ? "Pause" : (scrollY >= endY() - 2 ? "Replay" : "Play");
+  playCtl.setAttribute("aria-label", playCtl.querySelector(".txt").textContent);
+}
+function startPlay(){
+  if (scrollY >= endY() - 2) { window.scrollTo(0, 0); curY = 0; }
+  playY = curY; mv = null; playing = true; playCtl.classList.add("show"); setPlayUI();
+}
+function stopPlay(){ if (!playing) return; playing = false; mv = null; setPlayUI(); }
+function holdY([id, p]){
+  const s = STEPS.find(x => x.id === id), last = s === STEPS[STEPS.length - 1];
+  return Math.min(endY(), s.el.offsetTop + stepP(id, p) * Math.max(s.el.offsetHeight - (last ? innerHeight : 0), 1));
+}
+function nextMove(){
+  const h = HOLDS.find(h => holdY(h) > playY + 2);
+  if (!h) return null;
+  const to = holdY(h), vh = (to - playY) / innerHeight;
+  // unhurried: travel time grows with distance (2.6–9 s); a hold can also set its own travel time (the dive)
+  // the development film: 1 px of its step = DEV_FPX frames, so 24 fps = 24 / DEV_FPX px per second, from wherever play starts
+  if (h[4]) return {from: playY, to, t: 0, dur: Math.max(0.1, (to - playY) * DEV_FPX / 24), hold: h[2], film: true, lin: true};
+  return {from: playY, to, t: 0, dur: h[3] ?? Math.min(9, 2.6 + 1.1 * vh), hold: h[2], film: h[3] != null, lin: !!h[4]};
+}
+const easeSoft = t => 0.5 - 0.5 * Math.cos(Math.PI * t);    // gentle in/out, nearly even speed in the middle (films)
+function playStep(dt){
+  if (!mv && !(mv = nextMove())) { playing = false; setPlayUI(); return; }
+  mv.t += dt / 1000;
+  const u = Math.min(1, mv.t / mv.dur);
+  playY = mv.from + (mv.to - mv.from) * (mv.lin ? u : mv.film ? easeSoft(u) : easeIO(u));   // linear = constant 24 fps
+  window.scrollTo(0, playY); curY = playY;
+  if (mv.t >= mv.dur + mv.hold) mv = null;          // done moving + holding → on to the next key moment
+}
+$("playBtn").addEventListener("pointermove", e => { const b = $("playBtn"), r = b.getBoundingClientRect();   // glow follows the mouse
+  b.style.setProperty("--bx", (e.clientX - r.left) + "px"); b.style.setProperty("--by", (e.clientY - r.top) + "px"); });
+$("playBtn").onclick = () => { $("playBtn").classList.add("gone"); startPlay(); };   // the button fades away for good once used (the floating control takes over)
+playCtl.onclick = () => playing ? stopPlay() : startPlay();
+// any manual scrolling hands control back to the viewer
+["wheel", "touchstart"].forEach(ev => window.addEventListener(ev, stopPlay, {passive:true}));
+window.addEventListener("keydown", e => {
+  if (e.key === " " && playCtl.classList.contains("show")) { e.preventDefault(); playing ? stopPlay() : startPlay(); return; }
+  if (["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"].includes(e.key)) stopPlay();
+});
+bar.addEventListener("click", stopPlay, true);
+
+function loop(now){
+  const dt = Math.min(64, now - lastT); lastT = now;
+  // during playback, advance the camera at a steady 24 frames per second (film cadence): on a slow GPU an even 24
+  // looks smoother than a frame rate that wobbles between 15 and 40. The clock is real time, so pacing stays exact.
+  if (playing) {
+    if (!lastTick) { lastTick = now; nextTick = now; }
+    const filmNow = mv && mv.film;
+    if (!filmNow) { playStep(Math.min(now - lastTick, 120)); lastTick = now; nextTick = now; }   // camera glides: every display frame
+    else if (now >= nextTick - 8) {                // films: their own 30 fps cadence
+      playStep(Math.min(now - lastTick, 120)); lastTick = now;
+      const tk = 1000 / (mv && mv.lin ? 24 : mv && mv.film ? 30 : 24);   // dive at 30 fps, development film at 24
+      nextTick += tk; if (now - nextTick > 100) nextTick = now + tk;   // resync after a long stall
+    }
+  } else lastTick = 0;
+  if (playCtl.classList.contains("show")) $("playProg").style.width = (100 * scrollY / Math.max(endY(), 1)).toFixed(2) + "%";
+  const target = scrollY, k = 1 - Math.pow(1 - 0.075, dt / 16.7);
+  if (loading) { requestAnimationFrame(loop); return; }                                           // the loader drives the camera
+  if (!playing) { curY += (target - curY) * k; if (Math.abs(target - curY) < 0.3) curY = target; }   // playback sets curY itself
+  if (Math.abs(curY - lastRenderY) > 0.05) { lastRenderY = curY; onScroll(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+let lastW = innerWidth;
+window.addEventListener("resize", () => {
+  // phones: the address bar sliding in/out only changes the height; the map keeps its size then (no redraw flash)
+  if (!isMob() || innerWidth !== lastW) map.resize(); lastW = innerWidth; onScroll(); });
+new ResizeObserver(() => map.resize()).observe($("map"));
+
+// only touch the map when a value actually changes (re-sending identical paint/terrain values every frame is costly)
+const paintCache = {};
+function setPaint(layer, prop, val){ const key = layer + "|" + prop, s = typeof val === "number" ? Math.round(val*1000)/1000 : JSON.stringify(val);
+  if (paintCache[key] === s || !map.getLayer(layer)) return; paintCache[key] = s; map.setPaintProperty(layer, prop, val); }
+let terrainNow = null;
+function setTerrainEx(ex){   // null = terrain off (far views); otherwise exaggeration
+  const v = ex == null ? null : Math.round(ex * 50) / 50;
+  if (v === terrainNow) return; terrainNow = v;
+  map.setTerrain(v == null ? null : {source:"dem", exaggeration:v});
+}
+
+// a step runs over its full height (nothing is sticky any more), so progress reaches 1 exactly where the
+// next step begins - no dead screen of scrolling at the end of each step. The last step ends at the page bottom.
+function progressOf(s){ const last = s === STEPS[STEPS.length - 1];
+  return clamp((curY - s.el.offsetTop) / Math.max(s.el.offsetHeight - (last ? innerHeight : 0), 1)); }
+
+// one continuous camera path for the whole page: [step, progress within step, camera]
+const KEYS = [
+  // intro end -> sourcing start and the feasibility dive play under the Earth Studio film; the live camera
+  // travels underneath so it is already in place when the film dissolves back into the map
+  ["intro",0,"intro0"], ["intro",1,"globe"], ["sourcing",0.35,"globe2"], ["sourcing",1,"region"],
+  ["feas",D0-0.035,"esA"], ["feas",D0+0.01,"esA"], ["feas",D1-0.02,"esB"], ["feas",0.455,"fe1"], ["feas",0.52,"fe1"],   // close on the land while the boundary is traced
+  ["feas",0.60,"fe2"], ["feas",0.70,"fe3"], ["feas",0.79,"fe4"], ["feas",0.885,"fe5"], ["feas",0.985,"fe5"],   // gentle sway: photo · LiDAR · contours · tracks
+  ["market",0.21,"market"], ["market",1,"market2"],
+  ["plans",0.16,"plans"], ["plans",1,"plans2"], ["dev",0.02,"plans2"], ["dev",DEV_T.map,"devA"], ["dev",1,"devA"],
+  ["sust",0.3,"sust"], ["sust",1,"sust2"]
+];
+const CH = ["z","lng","lat","p","b","pad","pt","es","mb","px"];
+const camVals = c => ({z:c.z, lng:c.c[0], lat:c.c[1], p:c.p, b:c.b, pad:c.pad ?? 0.32, pt:c.pt ?? 0, es:c.es ?? 0, mb:c.mb ?? 0.3, px:c.px ?? 0});
+// monotone cubic (Fritsch–Carlson): smooth through every key, never overshoots, flat where values repeat
+function monotone(xs, ys, x){
+  const n = xs.length; if (x <= xs[0]) return ys[0]; if (x >= xs[n-1]) return ys[n-1];
+  const d = [], m = new Array(n);
+  for (let k = 0; k < n-1; k++) d.push((ys[k+1]-ys[k]) / Math.max(xs[k+1]-xs[k], 1e-6));
+  m[0] = d[0]; m[n-1] = d[n-2];
+  for (let k = 1; k < n-1; k++) m[k] = d[k-1]*d[k] <= 0 ? 0 : (d[k-1]+d[k]) / 2;
+  for (let k = 0; k < n-1; k++) { if (d[k] === 0) { m[k] = 0; m[k+1] = 0; continue; }
+    const a = m[k]/d[k], b = m[k+1]/d[k], s = a*a + b*b; if (s > 9) { const t = 3/Math.sqrt(s); m[k] = t*a*d[k]; m[k+1] = t*b*d[k]; } }
+  let i = 0; while (x > xs[i+1]) i++;
+  const h = xs[i+1]-xs[i], t = (x - xs[i]) / h, t2 = t*t, t3 = t2*t;
+  return (2*t3-3*t2+1)*ys[i] + (t3-2*t2+t)*h*m[i] + (-2*t3+3*t2)*ys[i+1] + (t3-t2)*h*m[i+1];
+}
+// only move the map when the camera actually changes (e.g. it stays still under the opening hero): a needless jumpTo
+// redraws the whole globe every frame, which on phones competed with the hero's own scrolling
+let camKey = "";
+function cameraAt(y){ const o = camOpts(y), p = o.padding;
+  const key = [o.center[0].toFixed(7), o.center[1].toFixed(7), o.zoom.toFixed(4), o.pitch.toFixed(3), o.bearing.toFixed(3), p.left|0, p.top|0, p.right|0, p.bottom|0, innerWidth, innerHeight].join();
+  if (key === camKey) return; camKey = key; map.jumpTo(o); }
+// which step a scroll position is in, and how far through it (same rules as onScroll)
+function stepAt(y){ const s = [...STEPS].reverse().find(t => t.el.offsetTop <= y + 1) || STEPS[0], last = s === STEPS[STEPS.length-1];
+  const sp = clamp((y - s.el.offsetTop) / Math.max(s.el.offsetHeight - (last ? innerHeight : 0), 1));
+  return {id: s.id, sp: s.id === "feas" ? feasOld(sp) : sp}; }
+// 3D terrain only close to the land; off for globe, region and market views
+const nearFor = (id, sp) => (id === "feas" && sp > 0.15) || ["plans","legal","dev","brand","sust"].includes(id);
+function camOpts(y){
+  const byId = Object.fromEntries(STEPS.map(s => [s.id, s]));
+  const xs = KEYS.map(([sid, p]) => { const s = byId[sid], last = s === STEPS[STEPS.length-1];
+    return s.el.offsetTop + stepP(sid, p) * (s.el.offsetHeight - (last ? innerHeight : 0)); });
+  const mob = isMob(), zk = Math.log2(Math.min(innerWidth, innerHeight * 0.55) / 375);   // phone zooms were set on a 375 px screen; wider screens zoom in to match
+  const vals = KEYS.map(k => { const c = CAM[k[2]], m = mob && CAM_M[k[2]];
+    return camVals(m ? {z:c.z, c:c.c, p:c.p, b:c.b, pad:c.pad, pt:c.pt, es:c.es, mb:c.mb, px:c.px, ...m, ...(m.z != null && !m.es ? {z: m.z + zk} : {})} : c); });   // (es views already follow the film's scale)
+  const v = {}; CH.forEach(c => v[c] = monotone(xs, vals.map(o => o[c]), y));
+  // when a segment zooms a lot, move the centre in step with the zoom (constant screen speed of the target),
+  // so the land doesn't slide away during big dives and pull-outs
+  let i = 0; while (i < xs.length - 2 && y > xs[i+1]) i++;
+  const A = vals[i], B = vals[i+1];
+  if (Math.abs(B.z - A.z) > 1 && Math.min(A.z, B.z) > 3 && y >= xs[i] && y <= xs[i+1]) {   // real dives only: the globe's turn to the right stays one smooth curve
+    const S = z => Math.pow(2, -z), f = clamp((S(v.z) - S(A.z)) / (S(B.z) - S(A.z)));
+    v.lng = lerp(A.lng, B.lng, f); v.lat = lerp(A.lat, B.lat, f);
+  }
+  const mobile = isMob();
+  let padding = mobile ? {left:0, top:innerHeight*v.pt*0.6, right:0, bottom:innerHeight*v.mb}
+                       : {left:innerWidth*v.pad, top:innerHeight*v.pt, right:0, bottom:0};
+  if (v.es > 0) {
+    // near the dive's ends the camera copies the film exactly: zoom follows the film's on-screen scale (calibrated at
+    // half size, 960x540), and the map centre follows the film's offset (it is nudged to keep the Google logo visible)
+    const F = diveFit(), sc0 = F.sc * SEQ.dive.w / 1920;          // scale relative to the original 1920x1080 render
+    v.z += v.es * Math.log2(sc0 / 0.5);
+    const fp = {left: Math.max(0, 2 * F.ox), right: Math.max(0, -2 * F.ox), top: Math.max(0, 2 * F.oy), bottom: Math.max(0, -2 * F.oy)};
+    for (const k of ["left", "right", "top", "bottom"]) padding[k] = lerp(padding[k], fp[k], v.es);
+  }
+  if (v.px && !mobile) padding.left += innerWidth * v.px;   // extra shift right (clear of the text column)
+  // narrower desktops and landscape tablets (< 1300 px): close-up views shrink and move so the land fits the space to
+  // the right of the text column. Faded in after the dive film, so the film still hands over to the map exactly.
+  if (!mobile && innerWidth < 1300 && v.z > 12) {
+    const W = innerWidth, col = Math.max(clamp(W * 0.04, 16, 48), W / 2 - 520), want = col + Math.min(470, W - 32) + 96;
+    const iB = KEYS.findIndex(k => k[2] === "esB"), iF = KEYS.findIndex(k => k[2] === "fe1");
+    const w = v.es > 0 ? clamp((y - xs[iB]) / Math.max(xs[iF] - xs[iB], 1)) : 1;
+    const zk = Math.min(0, Math.log2((W - want - 24) / 746));   // 746 px = that space on a 1440 px screen
+    v.z += w * zk; padding.left = lerp(padding.left, Math.max(padding.left, want), w);
+  }
+  return {center:[v.lng, v.lat], zoom:v.z, pitch:v.p, bearing:v.b, padding};
+}
+
+// parallax hero: slides up with the (smoothed) scroll; each layer drifts down by its speed (% of its own height)
+// over the first screen, like the Osmo parallax (70 / 55 / 40 / 10). Gone once its black tail has passed.
+const heroEl = document.getElementById("hero"), heroLayers = [...heroEl.querySelectorAll("[data-speed]")].map(e => [e, +e.dataset.speed]);
+// The globe hero below is attached to the hero's bottom edge and slides up with it (like normal page flow), so the two
+// never overlap; it settles in place exactly when the hero has gone.
+const HERO_H = 1.0;                                               // hero height in screens (matches #hero / #heroSpace)
+const heroFollowers = ["map", "intro", "shade", "side"].map(id => document.getElementById(id));
+// every fixed showreel layer (map, films, cards, labels…): once the showreel ends they scroll up with the page, so the
+// sections below follow it instead of sliding over it
+let reelFixed = null, reelLift = -1;
+const afterEl = document.getElementById("after");
+// The sections below are fixed too and placed from the smoothed scroll (curY), exactly like the showreel layers, so the
+// two move as one piece (the browser's own fast scrolling can't run ahead of one of them). #afterSpace keeps the page
+// as long as before, so scrolling and the scrollbar behave normally.
+const afterSpace = document.getElementById("afterSpace");
+const sizeAfter = () => { afterSpace.style.height = afterEl.offsetHeight + "px"; };
+new ResizeObserver(sizeAfter).observe(afterEl); sizeAfter();
+let afterY = null;
+function placeAfter(yi){
+  const top = afterSpace.offsetTop - yi;                       // where the sections would sit in normal flow
+  if (top === afterY) return; afterY = top;
+  afterEl.style.transform = `translate3d(0,${top}px,0)`;
+  afterEl.style.visibility = top > innerHeight + 50 ? "hidden" : "";
+  if (window.__deck) window.__deck(top);
+  const hd = document.querySelector("header"), dk = document.getElementById("now"), ft = document.querySelector(".siteFoot");
+  if (hd) {                                   // header button turns yellow over the black band and the black footer
+    const over = el => { if (!el) return false; const t = top + el.offsetTop; return t <= 40 && t + el.offsetHeight >= 40; };
+    const on = over(dk) || over(dk && dk.nextElementSibling) || over(ft);
+    if (on !== hd.classList.contains("onDark")) hd.classList.toggle("onDark", on); }
+}
+const reelLayers = () => reelFixed || (reelFixed = [...document.body.children].filter(e =>
+  getComputedStyle(e).position === "fixed" && !["hero","bar","playCtl","loader","bgload","after"].includes(e.id) && e.tagName !== "HEADER" && e.tagName !== "SCRIPT"));
+let heroVis = true, heroSlide = -1;
+function heroUpdate(){
+  // the hero's own height (100vh): on phones innerHeight changes as the address bar slides, and using it here made the
+  // hero vanish before its bottom edge had left the screen (a flicker between the hero and the globe)
+  const H = heroEl.offsetHeight || innerHeight, y = curY, show = y < HERO_H * H + 2;
+  if (show !== heroVis) { heroEl.style.visibility = show ? "" : "hidden"; heroVis = show; }
+  if (show) {
+    heroEl.style.transform = `translate3d(0,${-Math.round(y)}px,0)`;
+    const p = clamp(y / H);
+    // whole pixels only: a sub-pixel offset makes the browser resample the photo, which softens it
+    heroLayers.forEach(([e, s]) => e.style.transform = `translate3d(0,${Math.round(e.offsetHeight * s * p / 100)}px,0)`);
+  }
+  const slide = Math.max(0, Math.round(HERO_H * H - y));             // where the globe hero sits: just below the hero
+  const storyEnd = $("story").offsetTop + $("story").offsetHeight - H;   // where the sections below the showreel begin
+  // the showreel and the sections below move as one piece on the SAME smoothed scroll (curY): the layers lift by it,
+  // and the sections are held back from the native scroll by the same amount, so no gap can open between them
+  const yi = Math.round(y), lift = slide ? 0 : Math.max(0, yi - storyEnd);
+  placeAfter(yi);
+  if (slide !== heroSlide || lift !== reelLift) {
+    heroSlide = slide; reelLift = lift;
+    reelLayers().forEach(e => e.style.translate = lift ? `0 ${-lift}px` : "");      // separate from transform: layers keep their own
+    heroFollowers.forEach(e => e && (e.style.transform = slide ? `translate3d(0,${slide}px,0)` : ""));
+  }
+  const out = seg(y, storyEnd + 0.1 * H, storyEnd + 0.45 * H);
+  $("bar").style.opacity = seg(y, 0.95 * H, HERO_H * H) * (1 - out);   // the step bar arrives with the globe hero, leaves with the showreel
+  $("bar").style.pointerEvents = out > 0.5 ? "none" : "";
+  playCtl.style.opacity = out > 0 ? (playCtl.classList.contains("show") ? 1 - out : 0).toFixed(3) : "";               // the play/replay control leaves with the showreel
+  playCtl.style.visibility = out >= 1 ? "hidden" : "";
+  document.querySelector("header").classList.toggle("solid", out > 0.5);   // dark header over the sections below
+}
+
+function onScroll(){
+  heroUpdate();
+  const P = {}; STEPS.forEach(s => P[s.id] = progressOf(s)); P.feas = feasOld(P.feas);
+  const step = [...STEPS].reverse().find(s => s.el.offsetTop <= curY + 1) || STEPS[0];
+  const id = step.id, sp = P[id], idx = STEPS.indexOf(step);
+  STEPS.forEach((s,i) => { s.barEl.classList.toggle("on", s === step); s.barEl.classList.toggle("done", i < idx); });
+  if (step.barEl.scrollIntoView && isMob() && step !== onScroll.barStep) { onScroll.barStep = step; step.barEl.scrollIntoView({inline:"center", block:"nearest"}); }   // only when the step changes
+  setCard(step);
+  cameraAt(curY);
+
+  // intro text fades as sourcing begins; shade and side gradient
+  const introOp = id === "intro" ? 1 - seg(sp, 0.55, 1) : 0;
+  $("intro").style.opacity = introOp; $("intro").style.pointerEvents = introOp > 0.5 ? "auto" : "none";
+  $("shade").style.opacity = id === "intro" ? 1 : id === "sourcing" ? 1 - seg(sp, 0, 0.4) : 0;
+  $("side").style.opacity = id === "intro" ? seg(sp, 0.6, 1) : 1;
+
+  // full-screen layers crossfade in place (legal -> development -> brand -> back to the map)
+  $("legalL").style.opacity = id === "legal" ? seg(sp, 0, 0.15) * (1 - seg(sp, 0.86, 0.97)) : 0;   // the document fades out before development begins
+  cardEl.style.setProperty("--cardOp", id === "legal" ? (1 - seg(sp, 0.86, 0.97)).toFixed(3) : "1");                             // ...and so do the legal words
+  $("devL").style.opacity = id === "dev" ? seg(sp, DEV_T.map, DEV_T.xf) : id === "brand" ? 1 - seg(sp, 0.12, 0.13) : 0;   // stays up under branding: film -> brand, no map between
+  $("grade").style.opacity = id === "dev" ? 1 - seg(sp, DEV_T.map, DEV_T.xf) : id === "brand" ? seg(sp, 0, 0.12) : 1;   // no vignette over the film
+  $("brandL").style.opacity = id === "brand" ? seg(sp, 0, 0.12) : id === "sust" ? 1 - seg(sp, 0, 0.18) : 0;
+  // veil hides the blurry tiles while the camera crosses big distances (into market, back to the plot)
+  $("veil").style.opacity = id === "market" ? 0.92 * bump(seg(sp, 0.01, 0.2)) : id === "plans" ? 0.92 * bump(seg(sp, 0.0, 0.15)) : 0;
+
+  // the dive: dissolves in over the matching live view, plays down to the plot, dissolves back into the live map
+  const inDive = id === "feas";
+  const dOp = inDive ? seg(sp, D0 - 0.035, D0 + 0.01) * (1 - seg(sp, D1 - 0.02, D1 + 0.025)) : 0;
+  seqDraw("dive", inDive ? seg(sp, D0, D1 - 0.02) : 0, dOp);
+  if (dOp > 0) {                     // the film's glow rides on the property in every frame (positions tracked from the render)
+    const fi = Math.round(clamp(inDive ? seg(sp, D0, D1 - 0.02) : 0) * (SEQ.dive.n - 1)), F = diveFit(fi), g = $("diveGlow"), q = DIVE_TRACK[fi] || [800, 450];
+    g.style.left = (F.dx + q[0] * F.sc).toFixed(1) + "px"; g.style.top = (F.dy + q[1] * F.sc).toFixed(1) + "px";
+  }
+  $("diveGlow").classList.toggle("show", dOp >= 0.5 && seg(sp, D0, D1 - 0.02) < 0.97);   // glow only inside the film, gone before it hands back to the map
+  cardEl.classList.toggle("film", isMob() && dOp > 0.05 && SEQ.dive.loaded > 0);
+
+  if (!ready) return;
+  const pf = P.feas;
+
+  // pins: pop in during sourcing, all but ours fade as the dive starts
+  pinEls.forEach((e,i) => {
+    // ours hands over to the film's own glow while the film is up (one marker at a time, never two side by side)
+    const on = (id === "sourcing" && sp > 0.35 + i*0.035) || (id === "feas" && (i === 0 ? pf < D0 + 0.01 && dOp < 0.5 : pf < 0.05));   // ours: only until the film takes over
+    e.classList.toggle("show", on);
+    if (i === 0) e.classList.toggle("big", id === "feas");   // same size as the film's glow, so the hand-over doesn't change it
+  });
+  // beam, plot label, boundary trace
+  beamEl.classList.remove("show");   // no light beam poking out of the property
+  plot001.classList.remove("show");   // no "PLOT 001" label on the land
+  const trace = id === "feas" ? seg(pf, 0.46, 0.53) : ["plans","legal","sust"].includes(id) ? 1 : 0;
+  setPaint("edge","line-gradient",grad(trace,"#fde68a")); setPaint("edge-glow","line-gradient",grad(trace,"rgba(251,206,9,0.9)"));
+  const edgeOn = ["feas","plans","legal","sust"].includes(id);
+  op("edge", edgeOn ? 1 : 0); op("edge-glow", edgeOn ? 0.85 : 0);
+
+  // feasibility layers, one after another
+  const inF = id === "feas";
+  // the 3 cm site photo is always on; here the rest of the world dims so the land itself is the subject
+  setPaint("mask", "fill-opacity", inF ? 0.62 * seg(pf, 0.53, 0.61) * (1 - seg(pf, 0.94, 1)) : 0);
+  op("slope", inF ? (seg(pf, 0.64, 0.75) * 0.85) * (1 - 0.65 * seg(pf, 0.83, 0.88)) : 0);
+  op("contours", inF ? seg(pf, 0.74, 0.82) * (1 - 0.5 * seg(pf, 0.84, 0.88)) : 0);
+  // surveyed tracks, water and paths trace themselves; then every surveyed tree appears
+  [["t-roads", 0.83, 0.9, "#f2efe9"], ["t-water", 0.84, 0.91, "#9fdcf0"], ["t-paths", 0.86, 0.92, "#f2efe9"]].forEach(([lid, a, b, col]) => {
+    const t = inF ? seg(pf, a, b) : 0; setPaint(lid, "line-gradient", grad(t, col)); op(lid, t > 0 ? (lid === "t-paths" ? 0.75 : 0.95) : 0); });
+  const tr = inF ? seg(pf, 0.88, 0.93) : 0;
+  setPaint("t-trees", "circle-opacity", tr * 0.95); setPaint("t-trees", "circle-stroke-opacity", tr * 0.8);
+  setPaint("hill", "hillshade-exaggeration", inF ? 0.5 * seg(pf, 0.62, 0.8) : 0);
+  // 3D terrain only where it is visible (close to the land); off for globe, region and market views
+  const near = nearFor(id, sp);
+  setTerrainEx(near ? (inF ? 1 + 1.8 * ease(seg(pf, 0.6, 0.9)) : 1) : null);
+  feasLbls.forEach((e,i) => e.classList.toggle("show", inF && pf > 0.92 + i*0.02));
+  const checks = document.querySelectorAll("#checks li");
+  [0.53, 0.61, 0.74, 0.82, 0.93].forEach((t,i) => checks[i] && checks[i].classList.toggle("on", inF && pf > t));
+
+  // market
+  const inM = id === "market";
+  op("rings", inM ? seg(sp, 0.21, 0.29) * 0.7 : 0);
+  const placeEls = document.querySelectorAll("#places li");
+  PLACES.forEach((pl,i) => { const dt = (0.84 - 0.26 - 0.1) / (PLACES.length - 1), t = inM ? seg(sp, 0.26 + i*dt, 0.36 + i*dt) : 0;   // slow, one by one; all drawn by 0.84, then a pause
+    setPaint("route"+i, "line-gradient", grad(t, "#fbce09")); op("route"+i, t > 0 ? 1 : 0);
+    placeLbls[i].classList.toggle("show", t > 0.95); placeEls[i] && placeEls[i].classList.toggle("on", t > 0.95); });
+
+  // concept plans, one after another, in the same card
+  const pl = P.plans, k = clamp(Math.floor(seg(pl, 0.18, 1) * PLANS.length), 0, PLANS.length - 1);
+  let want = 0, o = 0, scanS = -1;
+  if (id === "plans" && pl > 0.18) {
+    const local = seg(pl, 0.18, 1) * PLANS.length - k; want = k; o = k === 0 ? clamp(local * 6) : 1;
+    // end of each concept: scan line sweeps down; the old plan dissolves, the next resolves behind the line
+    if (k < PLANS.length - 1 && local > 0.7) {
+      const s = seg(local, 0.7, 1); scanS = s;
+      if (s < 0.55) o = Math.min(o, 1 - 0.9 * seg(s, 0.2, 0.55));
+      else { want = k + 1; o = 0.1 + 0.9 * seg(s, 0.55, 0.95); }
+    }
+  }
+  const scanEl = $("scan");
+  if (scanS >= 0 && window.__planCorners) {
+    const pts = window.__planCorners.map(c => map.project(c));
+    const x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x));
+    const y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y));
+    scanEl.style.left = (x0 - 24) + "px"; scanEl.style.width = (x1 - x0 + 48) + "px";
+    scanEl.style.top = (y0 + (y1 - y0) * ease(scanS)) + "px";
+    scanEl.style.opacity = Math.min(1, scanS * 10, (1 - scanS) * 10);
+    $("scanTx").textContent = `SCANNING · CONCEPT ${String(k + 2).padStart(2, "0")}`;
+  } else scanEl.style.opacity = 0;
+  if (id === "legal") { want = 0; o = 1 - seg(sp, 0, 0.3); }
+  if (id === "sust") { want = 0; o = seg(sp, 0.05, 0.3); }   // the plan at full strength
+  if (id === "dev") { want = 0; o = seg(sp, 0, DEV_T.map * 0.6); }   // plan 1 back on the land as the camera drops onto it
+  if (want !== window.__plan) {   // updateImage() throws in MapLibre 5.6, so re-create the overlay
+    window.__plan = want; map.removeLayer("plan"); map.removeSource("plan");
+    map.addSource("plan", {type:"image", url:`data/plan${want+1}.png`, coordinates:window.__planCorners});
+    map.addLayer({id:"plan", type:"raster", source:"plan", paint:{"raster-opacity":0, "raster-fade-duration":0}}, "contours");
+    delete paintCache["plan|raster-opacity"];
+  }
+  op("plan", o);
+  const pk = id === "plans" && pl > 0.18 ? want : -1;   // title + card follow the plan actually on screen
+  // big concept name beside the plan: slides out and back in when the concept changes
+  $("planTitle").style.opacity = pk >= 0 ? 1 : 0;
+  if (pk >= 0 && pk !== titleK) {
+    const first = titleK < 0; titleK = pk; const x = PLANS[pk], pt = $("planTitle");
+    const apply = () => {
+      $("ptNum").textContent = String(pk + 1).padStart(2, "0");
+      $("ptName").innerHTML = x.n.replace(/(\S+)$/, "<em>$1</em>");
+      $("ptStats").textContent = `${x.plots} plots · ${x.area} of plots · ${x.green} green & civic`;
+      document.querySelectorAll("#ptChips span").forEach((s,i) => s.classList.toggle("on", i === pk));
+      pt.classList.remove("swap");
+    };
+    if (first) apply(); else { pt.classList.add("swap"); clearTimeout(titleTimer); titleTimer = setTimeout(apply, 230); }
+  }
+  if (pk < 0) titleK = -1;
+  if (id === "plans" && $("planName") && pk !== lastPlanK) {
+    lastPlanK = pk; const x = PLANS[pk];
+    $("planName").textContent = x ? `Plan ${pk+1} of ${PLANS.length} · ${x.n}` : "Three concept master plans";
+    $("planText").textContent = x ? x.t : "Each plan is tested against Karnataka layout rules, the slope, the lake buffer and real demand.";
+    $("planFacts").innerHTML = x ? [[x.plots,"Plots"],[x.area,"Plot area"],[x.roads,"Roads"],[x.green,"Green & civic"]].map(f=>`<div><b>${f[0]}</b>${f[1]}</div>`).join("")
+                                 : `<div><b>136 ac</b>Plannable area</div><div><b>3</b>Concepts</div>`;
+    document.querySelectorAll("#planBar span").forEach((s,i) => s.classList.toggle("on", pk >= 0 && i <= pk));
+  }
+
+  // legal
+  const lg = id === "legal" ? sp : id === "dev" ? 1 : 0;
+  document.querySelectorAll("#docs li").forEach((li,i) => li.classList.toggle("show", lg > 0.22 + i*0.07));
+  $("stamp").classList.toggle("show", lg > 0.68);
+
+  // development film: drop onto the plan, dip to black, then the gate shot to the end
+  const dv = id === "dev" ? sp : id === "brand" ? 1 : 0;
+  let dk = "a", df = 0, dark = 0;
+  if (dv < DEV_T.a1) df = Math.round(seg(dv, DEV_T.xf, DEV_T.a1) * (DEV.a.n - 1));
+  else if (dv < DEV_T.blk) { df = DEV.a.n - 1; dark = seg(dv, DEV_T.a1, DEV_T.blk); }
+  else { dk = "g"; df = Math.round(seg(dv, DEV_T.g0, DEV_T.end) * (DEV.g.n - 1)); dark = 1 - seg(dv, DEV_T.blk, DEV_T.g0); }
+  if (["plans", "legal", "dev"].includes(id)) devLoad();
+  if (dv > 0) devShow(dk, df, dark);
+  const dimCard = devCallsAt(dk, df, id === "dev" && dark < 0.2);
+  if (id === "dev") cardEl.style.setProperty("--cardOp", (1 - 0.92 * dimCard).toFixed(3));
+  $("devCount").textContent = String((dk === "a" ? df : DEV.a.n + df) + 1).padStart(3, "0");
+  const stage = dk === "a" ? -1 : df < 112 ? 0 : df < 531 ? 1 : df < 857 ? 2 : 3;   // gate · streets · clubhouse · lakefront (Twinmotion export frames)
+  document.querySelectorAll("#devStages li").forEach((s,i) => s.classList.toggle("on", dv > DEV_T.xf && i === stage));
+
+  // brand rows drift slowly
+  const br = id === "brand" ? sp : id === "sust" ? 1 : 0;
+  const mobRow = isMob(), drift = mobRow ? 1800 : 30, u = mobRow ? "px" : "%";   // phones: much faster, ~8 tiles go by per row
+  $("row1").style.transform = `translateX(${-br*drift}${u})`;
+  $("row2").style.transform = `translateX(${-drift + br*drift}${u})`;
+
+  // end of the showreel: SCROLL hint (as at the start) and the replay control steps aside
+  const atEnd = id === "sust" && sp > 0.985 && curY < $("story").offsetTop + $("story").offsetHeight - innerHeight + 4;
+  $("endHint").style.opacity = atEnd ? 1 : 0; playCtl.classList.toggle("atEnd", atEnd);
+  // sustainability writing
+  sustLbls.forEach((e,i) => e.classList.toggle("show", id === "sust" && sp > 0.34 + i*0.08));
+}
+onScroll();
+</script>
+<script>
+/* Why-partner cards: mouse tilt + shine (pointer devices only) and a one-time staggered entrance */
+(function(){
+  const grid=document.querySelector('.c3Grid'); if(!grid) return;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce||!('IntersectionObserver' in window)) grid.classList.add('in');
+  else{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){grid.classList.add('in');io.disconnect()}},{threshold:.2});io.observe(grid)}
+  document.querySelectorAll('#after .pill').forEach(b=>b.addEventListener('pointermove',e=>{
+    const r=b.getBoundingClientRect();
+    b.style.setProperty('--bx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');b.style.setProperty('--by',((e.clientY-r.top)/r.height*100).toFixed(1)+'%')}));
+  document.querySelectorAll('.c3').forEach(c=>{
+    const move=e=>{if(e.pointerType!=='mouse') return;
+      const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+      c.classList.add('hov');
+      c.style.setProperty('--mx',((x+.5)*100).toFixed(1)+'%');c.style.setProperty('--my',((y+.5)*100).toFixed(1)+'%');
+      if(reduce) return;
+      c.style.setProperty('--ry',(x*25).toFixed(2)+'deg');c.style.setProperty('--rx',(y*-25).toFixed(2)+'deg');c.style.setProperty('--sa',(x*25+135).toFixed(1)+'deg')};
+    c.addEventListener('pointerenter',move);
+    c.addEventListener('pointermove',move);
+    c.addEventListener('pointerleave',()=>{c.classList.remove('hov');c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg')});
+  });
+})();
+</script>
+<script>
+/* Myths deck: pinned stage + cards that slide up and stack, driven by the same smoothed scroll as the page */
+(function(){
+  const sec=document.getElementById('myths'); if(!sec) return;
+  const stage=sec.querySelector('.dkStage'), deck=sec.querySelector('.dkDeck'), cards=[...sec.querySelectorAll('.dkCard')];
+  const N=cards.length;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const PEEK=16, SHOW=3, WAIT=()=>.4*innerHeight;   // once the deck is in place, ~one scroll of reading time before card 2 moves
+  let lastTop=null;
+  function measure(){                       // every card gets the height of the tallest one
+    cards.forEach(c=>c.style.height='auto');
+    const h=Math.max(...cards.map(c=>c.firstElementChild.offsetHeight));
+    sec.style.setProperty('--dkH',Math.ceil(h+36)+'px');            // a little air below the text
+    cards.forEach(c=>c.style.height='');
+    sec.style.height=Math.round(stage.offsetTop+stage.offsetHeight+WAIT()+(N-1)*.52*innerHeight+.06*innerHeight)+'px';
+    if(lastTop!==null) update(lastTop);
+  }
+  const ease=t=>t*t*(3-2*t);
+  function update(afterTop){
+    lastTop=afterTop;
+    const vh=innerHeight, secTop=afterTop+sec.offsetTop;               // section top on screen
+    if(secTop>vh*1.2||secTop+sec.offsetHeight<-vh*.2) return;
+    // hold the stage so the cards sit in the middle of the screen (below the 80px header)
+    const H=80, cardMid=deck.offsetTop+48+deck.offsetHeight/2-24, hold=Math.max(H+12,Math.round(H+(vh-H)/2-cardMid));   // never tuck the headline under the header
+    const natural=secTop+stage.offsetTop, run=sec.offsetHeight-stage.offsetTop-stage.offsetHeight;
+    const pin=Math.max(0,Math.min(run,hold-natural));
+    stage.style.transform=`translate3d(0,${Math.round(pin)}px,0)`;
+    const step=.52*vh, p=Math.max(0,Math.min(N-1,(hold-natural-WAIT())/step));
+    cards.forEach((c,i)=>{
+      const d=p-i; let tf, f='', vis='', op='';
+      if(d>=0){                                                         // current card and the pile behind it
+        const k=Math.min(d,SHOW);
+        tf=`translate3d(0,${(-k*PEEK).toFixed(1)}px,0) scale(${(1-k*.05).toFixed(4)})`;
+      }else if(d>-1){                     // the next card rises from just below, coming forward from behind
+        const t=ease(-d);
+        tf=`translate3d(0,${(t*130).toFixed(1)}px,0) scale(${(1-t*.1).toFixed(4)})`;
+        op=Math.max(0,Math.min(1,(.9-t)*6)).toFixed(3);                  // stays hidden until it has really started to rise
+      }else{ tf='translate3d(0,130px,0) scale(.9)'; vis='hidden'; op='0'; }
+      c.style.transform=tf; c.style.filter=f; c.style.visibility=vis; c.style.opacity=op;
+    });
+  }
+  window.__deck=update;
+  addEventListener('resize',measure);
+  (document.fonts?document.fonts.ready:Promise.resolve()).then(measure);
+  measure();
+})();
+</script>
+<script>
+document.querySelectorAll('.siteFoot [data-go]').forEach(a=>a.addEventListener('click',e=>{
+  e.preventDefault(); const el=document.getElementById(a.dataset.go); if(!el) return;
+  scrollTo({top:document.getElementById('afterSpace').offsetTop+el.offsetTop-70});
+}));
+</script>
+<script>
+/* FAQ liquid-glass accordion: one item open at a time, answers ease open/closed.
+   Mouse: a question opens while the pointer rests on it and closes when the pointer leaves; click/tap still toggles. */
+(function(){
+  const list=document.querySelector('#faq .faqs'); if(!list) return;
+  const items=[...list.querySelectorAll('details')];
+  const still=matchMedia('(prefers-reduced-motion: reduce)');
+  function animate(d,open){
+    const body=d.querySelector('.faqBody');
+    const from=d.open?body.getBoundingClientRect().height:0;          // start from wherever it is now (no jump mid-animation)
+    if(d._anim){d._anim.cancel();d._anim=null;}
+    d._closing=!open;
+    if(still.matches){d.open=open;return;}
+    if(open){
+      d.open=true;
+      const h=body.scrollHeight;
+      d._anim=body.animate([{height:from+'px',opacity:from?1:0},{height:h+'px',opacity:1}],{duration:300,easing:'ease-in-out'});
+      d._anim.onfinish=()=>{d._anim=null;};
+    }else{
+      if(!d.open) return;
+      d._anim=body.animate([{height:from+'px',opacity:1},{height:'0px',opacity:0}],{duration:300,easing:'ease-in-out'});
+      d._anim.onfinish=()=>{d.open=false;d._anim=null;};
+    }
+  }
+  const isOpen=d=>d.open&&!d._closing;
+  function show(d){ items.forEach(o=>{if(o!==d&&o.open&&!o._closing)animate(o,false);}); if(!isOpen(d))animate(d,true); }
+  function hide(d){ if(isOpen(d))animate(d,false); }
+  items.forEach(d=>{
+    d.querySelector('summary').addEventListener('click',e=>{ e.preventDefault(); if(d._hoverOpened){d._hoverOpened=false;return;} isOpen(d)?hide(d):show(d); });
+    // hover (mouse only): a short pause before opening, so passing over the list doesn't flick every item open
+    d.addEventListener('pointerenter',e=>{ if(e.pointerType!=='mouse')return; clearTimeout(d._t);
+      d._t=setTimeout(()=>{ if(!isOpen(d)){show(d); d._hoverOpened=true; setTimeout(()=>d._hoverOpened=false,400);} },140); });
+    d.addEventListener('pointerleave',e=>{ if(e.pointerType!=='mouse')return; clearTimeout(d._t); d._t=setTimeout(()=>hide(d),120); });
+  });
+})();
+</script>
+</body>
+</html>
