@@ -694,6 +694,7 @@ header.solid.onDark .pill:hover,header.solid.onDark .pill:focus-visible{backgrou
    each card slides up over the last, and the earlier cards shrink back into a pile. Cards keep the white "Why" style. ---- */
 #myths{padding:clamp(80px,14vh,150px) 0 0!important;position:relative}
 .dkStage{will-change:transform;position:relative;z-index:1}
+html.phoneReel .dkStage{position:sticky;will-change:auto}   /* phones: pinned by the browser itself (top set in the deck script) */
 .dkIn{width:min(1000px,calc(100% - 2*clamp(16px,4vw,48px)));margin:0 auto;padding:0 0 clamp(20px,3vh,32px)}
 .dkHead{text-align:center}
 #myths .axH{text-align:center;margin:0 auto;max-width:none;font:600 clamp(23px,1.95vw,28px)/1.12 var(--serif);color:var(--yellow)}
@@ -850,15 +851,15 @@ html.phoneReel #card:not(.inReel),html.phoneReel #bar:not(.inReel){display:none}
 #globeSec{display:none}
 /* one full visible screen (svh: with the address bar showing) for the globe + words, then black breathing room
    below it that ends in the fade (#globeSec:after) */
-html.phoneReel #globeSec{display:block;position:relative;height:calc(100svh + 30vh);overflow:hidden;background:var(--black)}
+html.phoneReel #globeSec{display:block;position:relative;height:calc(100svh + 18vh);overflow:hidden;background:var(--black)}
 #globeSec video,#globeSec .poster{position:absolute;left:0;top:0;width:100%;height:100svh;object-fit:cover;display:block;
   -webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}   /* no step where the clip ends */
 #globeSec:before{content:"";position:absolute;left:0;right:0;top:0;height:18vh;z-index:1;background:linear-gradient(var(--black),rgba(12,11,9,0))}
 /* soft hand-over: the black under the globe melts into the cream of "Build to be an owner", and a faint shadow of it
    carries a little way into that section */
-#globeSec:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:24vh;z-index:1;pointer-events:none;
+#globeSec:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:18vh;z-index:1;pointer-events:none;
   background:linear-gradient(rgba(12,11,9,0),rgba(12,11,9,.55) 30%,rgba(70,62,48,.75) 58%,rgba(200,191,171,.97) 86%,rgb(236,229,212))}   /* ends on cream with 8% shade = where #why:before starts */
-html.phoneReel #why{position:relative}
+html.phoneReel #why{position:relative;padding-top:40px!important}   /* headline closer to the globe above */
 html.phoneReel #why:before{content:"";position:absolute;left:0;right:0;top:0;height:70px;pointer-events:none;
   background:linear-gradient(rgba(12,11,9,.08),rgba(12,11,9,0))}
 html.phoneReel #globeSec #intro{position:absolute;left:0;right:0;top:0;bottom:auto;height:100svh;z-index:2;opacity:1!important;pointer-events:auto!important;transform:none!important}
@@ -881,6 +882,12 @@ html.phoneReel #globeSec #intro .playBtn.gone{opacity:1;pointer-events:auto;tran
 #reelP .rWait{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid rgba(242,239,233,.2);
   border-top-color:var(--brass-bright);animation:rSpin .9s linear infinite;opacity:0;transition:opacity .3s;z-index:24}
 #reelP.waiting .rWait{opacity:1}
+#reelP{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#reelP .rFast{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));z-index:26;transform:translate(-50%,-6px);opacity:0;
+  display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(12,11,9,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  font:600 13px var(--sans);color:var(--brass-bright);transition:opacity .2s,transform .2s;pointer-events:none}
+#reelP .rFast svg{width:14px;height:14px}
+#reelP.fast .rFast{opacity:1;transform:translate(-50%,0)}
 @keyframes rSpin{to{transform:rotate(360deg)}}
 #reelP #card.inReel{z-index:20}
 #reelP #bar.inReel{z-index:22;bottom:calc(14px + env(safe-area-inset-bottom))}
@@ -990,6 +997,7 @@ html.reelOpen,html.reelOpen body{overflow:hidden}
     <div class="rProg"><i></i></div>
     <button class="rBtn rPP" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/><path class="pl" d="M7 4.5v15l13-7.5z" fill="currentColor" style="display:none"/></svg></button></div>
   <div class="rWait"></div>
+  <div class="rFast" aria-hidden="true">1.5× <svg viewBox="0 0 24 24"><path d="M4 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/></svg></div>
   <div class="rCredit">Imagery © Esri, Maxar, Earthstar Geographics · Terrain: AWS Terrain Tiles · MapLibre</div>
 </div>
 
@@ -2299,7 +2307,7 @@ if (!REEL_VIDEO) { const s = document.createElement("script"); s.text = document
     cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
   }
   function close(toSections){
-    v.pause(); cancelAnimationFrame(raf);
+    v.pause(); cancelAnimationFrame(raf); v.playbackRate = 1; P.classList.remove("fast");
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     P.classList.remove("vis"); root.classList.remove("reelOpen");
     setTimeout(() => P.classList.remove("open"), 450);
@@ -2309,7 +2317,21 @@ if (!REEL_VIDEO) { const s = document.createElement("script"); s.text = document
   $("playBtn").onclick = open;
   P.querySelector(".rX").onclick = () => close(false);
   P.querySelector(".rPP").onclick = () => { v.paused ? play() : v.pause(); };
-  v.addEventListener("click", () => { v.paused ? play() : v.pause(); });
+  // tap = pause / play; press and hold anywhere on the film = 1.5x speed until the finger lifts
+  let holdT = 0, held = false;
+  const fastOff = () => { clearTimeout(holdT); if (held) { v.playbackRate = 1; P.classList.remove("fast"); } };
+  P.addEventListener("pointerdown", e => {
+    if (e.target.closest(".rTop, #bar")) return;
+    held = false; clearTimeout(holdT);
+    holdT = setTimeout(() => { held = true; v.playbackRate = 1.5; P.classList.add("fast"); if (v.paused) play(); }, 280);
+  });
+  ["pointerup", "pointercancel"].forEach(ev => P.addEventListener(ev, fastOff));
+  P.addEventListener("click", e => {
+    if (e.target.closest(".rTop, #bar")) return;
+    if (held) { held = false; return; }                // that was a hold, not a tap
+    v.paused ? play() : v.pause();
+  });
+  P.addEventListener("contextmenu", e => e.preventDefault());
   ["play", "pause"].forEach(ev => v.addEventListener(ev, ppIcon));
   v.addEventListener("waiting", () => P.classList.add("waiting"));
   ["playing", "canplay"].forEach(ev => v.addEventListener(ev, () => P.classList.remove("waiting")));
@@ -2349,27 +2371,36 @@ if (!REEL_VIDEO) { const s = document.createElement("script"); s.text = document
   const stage=sec.querySelector('.dkStage'), deck=sec.querySelector('.dkDeck'), cards=[...sec.querySelectorAll('.dkCard')];
   const N=cards.length;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const PEEK=16, SHOW=3, WAIT=()=>.4*innerHeight;   // once the deck is in place, ~one scroll of reading time before card 2 moves
+  // phones: the stage is pinned by CSS (position:sticky, the browser moves it with the scroll itself, so it can't lag
+  // and shake), and the screen height is taken once - the address bar sliding in and out must not re-size the
+  // section mid-scroll (that made the page jump)
+  const PH=document.documentElement.classList.contains('phoneReel');
+  let VH0=innerHeight, W0=innerWidth;
+  const VH=()=>PH?VH0:innerHeight;
+  const ST=()=>parseFloat(getComputedStyle(sec).paddingTop)||0;   // the stage's own place in the section (offsetTop moves while it sticks)
+  const SK=PH?.34:.52;   // scroll per card (phones: shorter, 8 cards in ~3 screens instead of ~5)
+  const PEEK=16, SHOW=3, WAIT=()=>(PH?.22:.4)*VH();   // once the deck is in place, ~one scroll of reading time before card 2 moves
   let lastTop=null;
   function measure(){                       // every card gets the height of the tallest one
     cards.forEach(c=>c.style.height='auto');
     const h=Math.max(...cards.map(c=>c.firstElementChild.offsetHeight));
     sec.style.setProperty('--dkH',Math.ceil(h+36)+'px');            // a little air below the text
     cards.forEach(c=>c.style.height='');
-    sec.style.height=Math.round(stage.offsetTop+stage.offsetHeight+WAIT()+(N-1)*.52*innerHeight+.06*innerHeight)+'px';
+    sec.style.height=Math.round(ST()+stage.offsetHeight+WAIT()+(N-1)*SK*VH()+.06*VH())+'px';
     if(lastTop!==null) update(lastTop);
   }
   const ease=t=>t*t*(3-2*t);
   function update(afterTop){
     lastTop=afterTop;
-    const vh=innerHeight, secTop=afterTop+sec.offsetTop;               // section top on screen
+    const vh=VH(), secTop=afterTop+sec.offsetTop;               // section top on screen
     if(secTop>vh*1.2||secTop+sec.offsetHeight<-vh*.2) return;
     // hold the stage so the cards sit in the middle of the screen (below the 80px header)
     const H=80, cardMid=deck.offsetTop+48+deck.offsetHeight/2-24, hold=Math.max(H+12,Math.round(H+(vh-H)/2-cardMid));   // never tuck the headline under the header
-    const natural=secTop+stage.offsetTop, run=sec.offsetHeight-stage.offsetTop-stage.offsetHeight;
+    const natural=secTop+ST(), run=sec.offsetHeight-ST()-stage.offsetHeight;
     const pin=Math.max(0,Math.min(run,hold-natural));
-    stage.style.transform=`translate3d(0,${Math.round(pin)}px,0)`;
-    const step=.52*vh, p=Math.max(0,Math.min(N-1,(hold-natural-WAIT())/step));
+    if(PH){ const t=hold+'px'; if(stage.style.top!==t) stage.style.top=t; }   // sticky: it stops at this distance from the top of the screen
+    else stage.style.transform=`translate3d(0,${Math.round(pin)}px,0)`;
+    const step=SK*vh, p=Math.max(0,Math.min(N-1,(hold-natural-WAIT())/step));
     cards.forEach((c,i)=>{
       const d=p-i; let tf, f='', vis='', op='';
       if(d>=0){                                                         // current card and the pile behind it
@@ -2384,7 +2415,7 @@ if (!REEL_VIDEO) { const s = document.createElement("script"); s.text = document
     });
   }
   window.__deck=update;
-  addEventListener('resize',measure);
+  addEventListener('resize',()=>{ if(PH){ if(innerWidth===W0) return; W0=innerWidth; VH0=innerHeight; } measure(); });   // phones: ignore the address bar
   (document.fonts?document.fonts.ready:Promise.resolve()).then(measure);
   measure();
 })();
