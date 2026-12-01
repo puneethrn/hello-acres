@@ -23,7 +23,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,300;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <!-- MapLibre GL 5.6.0, kept with the site (vendor/) so the page never depends on a third-party script server -->
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<script src="vendor/maplibre-gl.js"></script>
+<!-- phones (≤760 px wide): the showreel is a pre-rendered video (data/reel/), so the map engine is not loaded at all -->
+<script>if (innerWidth <= 760 && !/[?&]live\b/.test(location.search)) document.documentElement.classList.add("phoneReel");
+else document.write('<script src="vendor/maplibre-gl.js"><\/script>');</script>
 <style>
 :root{
   --black:#0c0b09; --surface:#171410; --ivory:#f2efe9; --muted:rgba(242,239,233,.68); --dim:rgba(242,239,233,.45);
@@ -837,6 +839,49 @@ header.solid.onDark .pill:hover,header.solid.onDark .pill:focus-visible{backgrou
 /* no blue tap/click highlight on buttons and links (keyboard focus rings stay) */
 a,button,summary{-webkit-tap-highlight-color:transparent}
 a:focus:not(:focus-visible),button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:none}
+/* ================= phones: normal-scrolling page + the showreel as a video (html.phoneReel, set in <head>) ========= */
+html.phoneReel #map,html.phoneReel #grade,html.phoneReel #shade,html.phoneReel #side,html.phoneReel .layer,
+html.phoneReel #seq-dive,html.phoneReel #bgload,html.phoneReel #playCtl,html.phoneReel #endHint,html.phoneReel #story,
+html.phoneReel #heroSpace,html.phoneReel #mapCredit,html.phoneReel #planTitle,html.phoneReel #diveGlow{display:none!important}
+html.phoneReel #hero{position:relative;transform:none!important;visibility:visible!important;will-change:auto}
+html.phoneReel #afterSpace{height:0!important}
+html.phoneReel #after{position:relative!important;transform:none!important;visibility:visible!important;will-change:auto}
+html.phoneReel #card:not(.inReel),html.phoneReel #bar:not(.inReel){display:none}
+#globeSec{display:none}
+html.phoneReel #globeSec{display:block;position:relative;height:100vh;overflow:hidden;background:var(--black)}
+#globeSec video,#globeSec .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#globeSec:before{content:"";position:absolute;left:0;right:0;top:0;height:18vh;z-index:1;background:linear-gradient(var(--black),rgba(12,11,9,0))}
+/* soft hand-over: the black under the globe melts into the cream of "Build to be an owner", and a faint shadow of it
+   carries a little way into that section */
+#globeSec:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:24vh;z-index:1;pointer-events:none;
+  background:linear-gradient(rgba(12,11,9,0),rgba(12,11,9,.55) 30%,rgba(70,62,48,.75) 58%,rgba(200,191,171,.97) 86%,rgb(236,229,212))}   /* ends on cream with 8% shade = where #why:before starts */
+html.phoneReel #why{position:relative}
+html.phoneReel #why:before{content:"";position:absolute;left:0;right:0;top:0;height:70px;pointer-events:none;
+  background:linear-gradient(rgba(12,11,9,.08),rgba(12,11,9,0))}
+html.phoneReel #globeSec #intro{position:absolute;inset:0;z-index:2;opacity:1!important;pointer-events:auto!important;transform:none!important}
+html.phoneReel #globeSec #intro .playBtn.gone{opacity:1;pointer-events:auto;transform:none}
+/* the full-screen player */
+#reelP{position:fixed;inset:0;z-index:60;background:#000;display:none;opacity:0;transition:opacity .45s ease}
+#reelP.open{display:block}
+#reelP.vis{opacity:1}
+#reelP video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#reelP:after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;z-index:15;pointer-events:none;   /* keeps the words readable over busy map frames */
+  background:linear-gradient(rgba(12,11,9,0),rgba(12,11,9,.42) 38%,rgba(12,11,9,.7));opacity:var(--scrim,1);transition:opacity .5s}
+#reelP .rTop{position:absolute;left:0;right:0;top:0;z-index:25;display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px 10px;
+  background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,0))}
+#reelP .rBtn{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(242,239,233,.28);background:rgba(12,11,9,.45);
+  color:var(--ivory);display:grid;place-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#reelP .rBtn svg{width:16px;height:16px}
+#reelP .rProg{flex:1;height:2px;background:rgba(242,239,233,.22);border-radius:2px;overflow:hidden}
+#reelP .rProg i{display:block;height:100%;width:0;background:var(--brass-bright)}
+#reelP .rCredit{position:absolute;right:14px;top:calc(56px + env(safe-area-inset-top));z-index:25;font:400 8px var(--sans);color:rgba(242,239,233,.45);pointer-events:none}
+#reelP .rWait{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid rgba(242,239,233,.2);
+  border-top-color:var(--brass-bright);animation:rSpin .9s linear infinite;opacity:0;transition:opacity .3s;z-index:24}
+#reelP.waiting .rWait{opacity:1}
+@keyframes rSpin{to{transform:rotate(360deg)}}
+#reelP #card.inReel{z-index:20}
+#reelP #bar.inReel{z-index:22;bottom:calc(14px + env(safe-area-inset-bottom))}
+html.reelOpen,html.reelOpen body{overflow:hidden}
 </style>
 </head>
 <body>
@@ -933,6 +978,17 @@ a:focus:not(:focus-visible),button:focus:not(:focus-visible),summary:focus:not(:
 
 <div id="heroSpace"></div>
 <main id="story"></main>
+<!-- phones only: the Start globe (a seamless loop) with the intro words + play button; the player opens over everything -->
+<section id="globeSec" aria-label="Start"><img class="poster" src="data/reel/globe.jpg" alt="" aria-hidden="true">
+  <video muted loop playsinline preload="none" poster="data/reel/globe.jpg" aria-hidden="true"></video></section>
+<div id="reelP" role="dialog" aria-label="Showreel">
+  <video playsinline preload="none"></video>
+  <div class="rTop"><button class="rBtn rX" type="button" aria-label="Close the showreel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div class="rProg"><i></i></div>
+    <button class="rBtn rPP" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pa" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/><path class="pl" d="M7 4.5v15l13-7.5z" fill="currentColor" style="display:none"/></svg></button></div>
+  <div class="rWait"></div>
+  <div class="rCredit">Imagery © Esri, Maxar, Earthstar Geographics · Terrain: AWS Terrain Tiles · MapLibre</div>
+</div>
 
 <!-- ================================================================ after the showreel: the case for partnering
      Copy as supplied; [bracketed] placeholders are kept exactly and marked with a dashed underline (.fill) -->
@@ -1257,8 +1313,11 @@ let cardStep = null, cardTimer = null;
 function setCard(step){
   if (step === cardStep) return; cardStep = step;
   clearTimeout(cardTimer); cardEl.classList.remove("on");
-  cardTimer = setTimeout(() => { if (step.card) { cardEl.className = "card"; cardEl.innerHTML = step.card; requestAnimationFrame(() => cardEl.classList.add("on")); } else cardEl.innerHTML = ""; lastPlanK = -2; onScroll(); }, 280);
+  cardTimer = setTimeout(() => { if (step.card) { cardEl.className = cardEl.classList.contains("inReel") ? "card inReel" : "card"; cardEl.innerHTML = step.card; requestAnimationFrame(() => cardEl.classList.add("on")); } else cardEl.innerHTML = ""; lastPlanK = -2; onScroll(); }, 280);
 }
+</script>
+<!-- the live map showreel: runs on tablets and desktops only (phones get the video, see the phone script below) -->
+<script type="text/plain" id="reelJs">
 
 // ------------------------------------------------------------------ map
 // terrain: survey LiDAR (blended into AWS) for the tiles around the land, AWS everywhere else - always a tile,
@@ -2125,6 +2184,137 @@ function onScroll(){
   sustLbls.forEach((e,i) => e.classList.toggle("show", id === "sust" && sp > 0.34 + i*0.08));
 }
 onScroll();
+</script>
+<script>
+// desktops and tablets: run the live map showreel above. Phones skip it entirely.
+const REEL_VIDEO = document.documentElement.classList.contains("phoneReel");
+if (!REEL_VIDEO) { const s = document.createElement("script"); s.text = document.getElementById("reelJs").textContent; document.body.appendChild(s); }
+</script>
+<script>
+/* ================= phones: the showreel as a video =================
+   The page scrolls natively: hero -> Start globe (looping clip, words + "Play the showreel") -> "Build to be an owner"...
+   The play button opens a full-screen player. The video (data/reel/showreel_*.mp4, rendered from the live map by
+   tools/render_reel.py) has no copy text; the real text is laid on top in sync from data/reel/text.json, which says
+   for every video frame (24 fps) which step card shows and which checks / places / plan are lit. */
+(function(){
+  if (!REEL_VIDEO) return;
+  const $ = id => document.getElementById(id), root = document.documentElement;
+  const hero = $("hero"), gs = $("globeSec"), gv = gs.querySelector("video"), P = $("reelP"), v = P.querySelector("video");
+  const FPS = 24, hd = document.querySelector("header");
+  gs.appendChild($("intro"));                                   // the intro words + play button sit on the globe
+  window.onScroll = () => { last = -1; };                       // setCard() calls this after it swaps the card
+  window.lastPlanK = -2;
+
+  // ---- loader: fonts + hero pictures + "Hello Acres" forming, then open (no map to wait for)
+  const imgs = [...hero.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }));
+  Promise.all([document.fonts ? document.fonts.ready : 0, ...imgs, window.__introDone]).then(() => {
+    window.__lpAll && __lpAll();
+    root.classList.remove("loading"); scrollTo(0, 0);
+    $("loader").classList.add("done"); setTimeout(() => $("loader").remove(), 1000);
+    hero.classList.add("glow"); setTimeout(() => hero.classList.add("glowDone"), 2400);
+    gv.src = "data/reel/globe.mp4"; gv.preload = "auto"; gv.play().catch(() => {});
+  });
+
+  // ---- native scroll: hero parallax, header colour, myths deck
+  const layers = [...hero.querySelectorAll("[data-speed]")].map(e => [e, +e.dataset.speed]);
+  const after = $("after"), dark = $("now"), foot = document.querySelector(".siteFoot");
+  let ticking = false;
+  function onPageScroll(){
+    ticking = false;
+    const y = scrollY, H = hero.offsetHeight;
+    if (y < H) { const p = y / H; layers.forEach(([e, s]) => e.style.transform = `translate3d(0,${Math.round(e.offsetHeight * s * p / 100)}px,0)`); }
+    const top = after.getBoundingClientRect().top;
+    if (window.__deck) __deck(Math.round(top));
+    const over = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.top <= 40 && r.bottom >= 40; };
+    hd.classList.toggle("onDark", over(dark) || over(dark && dark.nextElementSibling) || over(foot));
+    const g = gs.getBoundingClientRect(), seen = g.bottom > 0 && g.top < innerHeight;      // the loop only plays on screen
+    if (seen && gv.paused && gv.src && !P.classList.contains("open")) gv.play().catch(() => {});
+    if (!seen && !gv.paused) gv.pause();
+    if (g.top < innerHeight * 1.5 && !warm) warmUp();            // getting close: start buffering the showreel
+  }
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onPageScroll); } }, {passive: true});
+  addEventListener("resize", onPageScroll);
+
+  // ---- the player
+  const conn = navigator.connection || {}, slow = conn.saveData || /(^|-)2g|3g/.test(conn.effectiveType || "");
+  const SRC = `data/reel/showreel_${devicePixelRatio >= 2 && !slow ? 1080 : 720}.mp4`;
+  let text = null, first = [], warm = false, last = -1, shownPk = -9, barStep = -1, raf = 0;
+  function warmUp(){
+    if (warm) return; warm = true;
+    v.src = SRC; v.preload = "auto"; v.load();
+    fetch("data/reel/text.json").then(r => r.json()).then(t => {
+      text = t;
+      STEPS.forEach((s, i) => first[i] = Math.max(0, t.findIndex(x => x[0] === i)));
+    }).catch(() => {});
+  }
+  const card = $("card"), bar = $("bar");
+  card.classList.add("inReel"); bar.classList.add("inReel"); P.append(card, bar);
+  STEPS.forEach((s, i) => s.barEl.onclick = e => { e.preventDefault();      // step tabs jump to that chapter
+    if (first[i] != null) { v.currentTime = (first[i] + 0.5) / FPS; if (v.paused) play(); } });
+
+  function apply(f){
+    if (!text || !text.length) return;
+    const st = text[Math.min(text.length - 1, Math.max(0, f))], [si, cop, film, chk, plc, pk] = st, step = STEPS[si];
+    setCard(step);
+    card.style.setProperty("--cardOp", cop); card.classList.toggle("film", !!film);
+    P.style.setProperty("--scrim", step.card && !film ? cop : 0);          // the dark fade only sits behind words
+    card.querySelectorAll("#checks li").forEach((li, i) => li.classList.toggle("on", !!(chk & 1 << i)));
+    card.querySelectorAll("#places li").forEach((li, i) => li.classList.toggle("on", !!(plc & 1 << i)));
+    if (step.id === "plans" && $("planName") && (pk !== shownPk || last < 0)) {
+      shownPk = pk; const x = PLANS[pk];
+      $("planName").textContent = x ? `Plan ${pk+1} of ${PLANS.length} · ${x.n}` : "Three concept master plans";
+      $("planText").textContent = x ? x.t : "Each plan is tested against Karnataka layout rules, the slope, the lake buffer and real demand.";
+      $("planFacts").innerHTML = x ? [[x.plots,"Plots"],[x.area,"Plot area"],[x.roads,"Roads"],[x.green,"Green & civic"]].map(q=>`<div><b>${q[0]}</b>${q[1]}</div>`).join("")
+                                   : `<div><b>136 ac</b>Plannable area</div><div><b>3</b>Concepts</div>`;
+      document.querySelectorAll("#planBar span").forEach((s, i) => s.classList.toggle("on", pk >= 0 && i <= pk));
+    }
+    if (si !== barStep) {
+      barStep = si;
+      STEPS.forEach((s, i) => { s.barEl.classList.toggle("on", i === si); s.barEl.classList.toggle("done", i < si); });
+      const a = step.barEl; bar.scrollTo({left: a.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2, behavior: "smooth"});
+    }
+    last = f;
+  }
+  function tick(){
+    const f = Math.floor(v.currentTime * FPS + 0.01);
+    if (f !== last) apply(f);
+    if (v.duration) P.querySelector(".rProg i").style.width = (100 * v.currentTime / v.duration).toFixed(2) + "%";
+    raf = requestAnimationFrame(tick);
+  }
+  const ppIcon = () => { P.querySelector(".pa").style.display = v.paused ? "none" : ""; P.querySelector(".pl").style.display = v.paused ? "" : "none";
+    P.querySelector(".rPP").setAttribute("aria-label", v.paused ? "Play" : "Pause"); };
+  function play(){ v.play().catch(() => {}); }
+  function open(){
+    warmUp();
+    root.classList.add("reelOpen"); P.classList.add("open"); gv.pause();
+    requestAnimationFrame(() => P.classList.add("vis"));
+    // Android: real full screen (address bar hidden). iPhone has no full screen for a page element: the player
+    // still covers the whole screen.
+    if (P.requestFullscreen) P.requestFullscreen({navigationUI: "hide"}).catch(() => {});
+    if (v.ended || v.currentTime > v.duration - 0.5) v.currentTime = 0;
+    last = -1; barStep = -1; shownPk = -9; play();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+  }
+  function close(toSections){
+    v.pause(); cancelAnimationFrame(raf);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    P.classList.remove("vis"); root.classList.remove("reelOpen");
+    setTimeout(() => P.classList.remove("open"), 450);
+    if (toSections) scrollTo(0, $("why").getBoundingClientRect().top + scrollY);
+    else onPageScroll();
+  }
+  $("playBtn").onclick = open;
+  P.querySelector(".rX").onclick = () => close(false);
+  P.querySelector(".rPP").onclick = () => { v.paused ? play() : v.pause(); };
+  v.addEventListener("click", () => { v.paused ? play() : v.pause(); });
+  ["play", "pause"].forEach(ev => v.addEventListener(ev, ppIcon));
+  v.addEventListener("waiting", () => P.classList.add("waiting"));
+  ["playing", "canplay"].forEach(ev => v.addEventListener(ev, () => P.classList.remove("waiting")));
+  v.addEventListener("ended", () => setTimeout(() => close(true), 900));       // the end: on to "Build to be an owner"
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && P.classList.contains("vis") && !v.ended) close(false); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && P.classList.contains("open")) close(false); });
+  onPageScroll();
+})();
 </script>
 <script>
 /* Why-partner cards: mouse tilt + shine (pointer devices only) and a one-time staggered entrance */
