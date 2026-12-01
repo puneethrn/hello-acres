@@ -848,8 +848,11 @@ html.phoneReel #afterSpace{height:0!important}
 html.phoneReel #after{position:relative!important;transform:none!important;visibility:visible!important;will-change:auto}
 html.phoneReel #card:not(.inReel),html.phoneReel #bar:not(.inReel){display:none}
 #globeSec{display:none}
-html.phoneReel #globeSec{display:block;position:relative;height:100vh;overflow:hidden;background:var(--black)}
-#globeSec video,#globeSec .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* one full visible screen (svh: with the address bar showing) for the globe + words, then black breathing room
+   below it that ends in the fade (#globeSec:after) */
+html.phoneReel #globeSec{display:block;position:relative;height:calc(100svh + 30vh);overflow:hidden;background:var(--black)}
+#globeSec video,#globeSec .poster{position:absolute;left:0;top:0;width:100%;height:100svh;object-fit:cover;display:block;
+  -webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}   /* no step where the clip ends */
 #globeSec:before{content:"";position:absolute;left:0;right:0;top:0;height:18vh;z-index:1;background:linear-gradient(var(--black),rgba(12,11,9,0))}
 /* soft hand-over: the black under the globe melts into the cream of "Build to be an owner", and a faint shadow of it
    carries a little way into that section */
@@ -858,7 +861,7 @@ html.phoneReel #globeSec{display:block;position:relative;height:100vh;overflow:h
 html.phoneReel #why{position:relative}
 html.phoneReel #why:before{content:"";position:absolute;left:0;right:0;top:0;height:70px;pointer-events:none;
   background:linear-gradient(rgba(12,11,9,.08),rgba(12,11,9,0))}
-html.phoneReel #globeSec #intro{position:absolute;inset:0;z-index:2;opacity:1!important;pointer-events:auto!important;transform:none!important}
+html.phoneReel #globeSec #intro{position:absolute;left:0;right:0;top:0;bottom:auto;height:100svh;z-index:2;opacity:1!important;pointer-events:auto!important;transform:none!important}
 html.phoneReel #globeSec #intro .playBtn.gone{opacity:1;pointer-events:auto;transform:none}
 /* the full-screen player */
 #reelP{position:fixed;inset:0;z-index:60;background:#000;display:none;opacity:0;transition:opacity .45s ease}
